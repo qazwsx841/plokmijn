@@ -323,7 +323,7 @@ setTimeout(window.__fail,7000);
 
 <script>
 /* ===== PIECE 1 of 2 ===== */
-var APP_VERSION='17.1';
+var APP_VERSION='17.2';
 /* ===== sheet headers, in order ===== */
 var FIELDS = [
   {col:'B', label:'Date', type:'date'},
@@ -667,12 +667,10 @@ function renderHome(){
         '<div><b>'+(ns.s.index+1)+'/'+APP.perPage+'</b><span>Next row</span></div>'+
       '</div>'+
       kinds().map(function(k){
-        var a=countMode(k,'ask'), s=countMode(k,'set');
-        return '<button class="bigbtn" data-kind="'+esc(k.id)+'" onclick="startFlow(\'log\',this.getAttribute(\'data-kind\'))"><span class="ico">'+iconHtml(k.icon,'🛫')+'</span><span>'+esc(k.name)+
-          '<small>'+plural(a,'question')+(s?' · '+s+' filled in for you':'')+'</small></span></button>';
+        return '<button class="bigbtn" data-kind="'+esc(k.id)+'" onclick="startFlow(\'log\',this.getAttribute(\'data-kind\'))"><span class="ico">'+iconHtml(k.icon,'🛫')+'</span><span>'+esc(k.name)+'</span></button>';
       }).join('')+
       repeatBtn()+
-      '<button class="bigbtn" onclick="startFlow(\'multi\')"><span class="ico">🔁</span><span>Log multiple flights<small>Same details, a Local Time for each</small></span></button>'+
+      '<button class="bigbtn" onclick="startFlow(\'multi\')"><span class="ico">🔁</span><span>Log multiple flights<small>Same details, a time (and date) for each</small></span></button>'+
       '<div class="tools">'+
         '<button class="tool'+(ns.nf?' on':'')+'" onclick="newPageTool()"><span>📄</span>'+(ns.nf?'New page ✓':'New page')+'</button>'+
         '<button class="tool" onclick="showTab(\'logs\');toast(\'Tap a flight to edit or remove it\')"><span>✏️</span>Edit / undo 🔒</button>'+
@@ -938,22 +936,32 @@ function doBackup(){
  * Whenever you are deeper than Home (a flight form, another tab, a pop-up) the app keeps one extra
  * entry in the browser history. The phone's back gesture uses it up, and the app goes back one step
  * instead of closing. On Home, back works as usual and leaves the app. */
-var navIgnore=0;
-function navAtGuard(){return !!(history.state&&history.state.uasGuard);}
+var navIgnore=0, navFresh=false, NAV_MAX=8;
+/* Chrome only keeps history entries that were added during a real tap. After a back gesture it ignores the
+ * earlier tap, so entries must be added in advance, during taps, never from the back gesture itself. */
+function navDepth(){return (history.state&&history.state.uasGuard)||0;}
 function navBackable(){
   if(document.querySelector('.modal.lockm')) return false;
   if(document.querySelector('.modal')) return true;
   if(screen==='setup') return !!(conf()&&document.getElementById('sback'));
   return screen!=='tab'||tab!=='home';
 }
+function navCanPush(){
+  if(!navFresh) return false;
+  try{ if(navigator.userActivation&&!navigator.userActivation.isActive) return false; }catch(e){}
+  return true;
+}
 function navSync(){
-  if(navIgnore>0) return;                      // a history.back() of ours is still on its way
-  var b=navBackable(), at=navAtGuard();
-  if(b&&!at){try{history.pushState({uasGuard:1},'');}catch(e){}}
-  else if(!b&&at){
+  if(navIgnore>0) return;                      // a history.go() of ours is still on its way
+  var b=navBackable(), d=navDepth();
+  if(b){
+    if(d<NAV_MAX-3&&navCanPush()){
+      try{for(var i=d+1;i<=NAV_MAX;i++) history.pushState({uasGuard:i},'');}catch(e){}
+    }
+  }else if(d>0){                               // back on Home: remove our spare entries so the next back leaves the app
     navIgnore=1;
-    try{history.back();}catch(e){navIgnore=0;return;}
-    setTimeout(function(){if(navIgnore){navIgnore=0;navSync();}},700);
+    try{history.go(-d);}catch(e){navIgnore=0;return;}
+    setTimeout(function(){if(navIgnore){navIgnore=0;navSync();}},900);
   }
 }
 function navBack(){
@@ -975,9 +983,13 @@ function navBack(){
 }
 function navInit(){
   window.addEventListener('popstate',function(){
+    navFresh=false;
     if(navIgnore>0){navIgnore=0;navSync();return;}
     try{navBack();}catch(e){}
     navSync();
+  });
+  ['pointerup','touchend','click','keydown'].forEach(function(ev){
+    document.addEventListener(ev,function(){navFresh=true;setTimeout(navSync,0);},true);
   });
   try{new MutationObserver(function(){navSync();}).observe(document.body,{childList:true});}catch(e){}
   navSync();
@@ -1292,7 +1304,7 @@ function flowTitle(){
   return flowKind().name;
 }
 function startFlow(m,kid){
-  mode=m; curKind=kid||null; idx=0; data={B:today()}; count=2; mKind=null; editing=false; editLog=null; editPin=null; repeating=false;
+  mode=m; curKind=kid||null; idx=0; data={B:today()}; if(m==='multi') data.sameDate='yes'; count=2; mKind=null; editing=false; editLog=null; editPin=null; repeating=false;
   buildSteps(); screen='flow'; setNav(false); renderStep();
 }
 function buildSteps(){
@@ -1300,10 +1312,14 @@ function buildSteps(){
   if(mode==='multi'){
     steps.push({type:'count',label:'How many flights?'});
     steps.push({type:'choice',label:'Which kind of flights?',choices:kinds().map(function(k){return {v:k.id,label:k.name,icon:k.icon};}),tkey:'kind'});
+    steps.push({type:'choice',label:'Same date for all flights?',choices:[{v:'yes',label:'Yes, same date for all'},{v:'no',label:'No, a date for each flight'}],tkey:'sameDate'});
   }
   activeFields().forEach(function(f){steps.push(f);});
   if(mode==='multi'){
-    for(var i=2;i<=count;i++) steps.push({type:'time',label:'Flight '+i+' of '+count+' — Local Time',tkey:'T'+i,extra:true});
+    for(var i=2;i<=count;i++){
+      if(data.sameDate==='no') steps.push({type:'date',label:'Flight '+i+' of '+count+' — Date',tkey:'B'+i,extra:true});
+      steps.push({type:'time',label:'Flight '+i+' of '+count+' — Local Time',tkey:'T'+i,extra:true});
+    }
   }
   steps.push({type:'review'});
 }
@@ -1325,6 +1341,7 @@ function renderStep(){
   if(k==='count') val=count;
   else if(k==='kind') val=mKind||'';
   else val=data[k]==null?'':data[k];
+  if(s.type==='date'&&val===''&&s.tkey&&s.tkey.charAt(0)==='B') val=prevDate(s);
   var total=steps.length-1;
   var pct=Math.round(idx/total*100);
   var input='';
@@ -1473,6 +1490,11 @@ function lastFlightDate(){
   return last;
 }
 function nowStr(){var n=new Date();return pad2(n.getHours())+':'+pad2(n.getMinutes());}
+function flightDate(i){return i===1?data.B:((data.sameDate==='no'&&data['B'+i])||data.B);}
+function prevDate(s){
+  var i=parseInt(s.tkey.slice(1),10);
+  return (i>2?data['B'+(i-1)]:'')||data.B||today();
+}
 function prevTime(s){
   if(!s.tkey||s.tkey.charAt(0)!=='T') return null;
   var i=parseInt(s.tkey.slice(1),10);
@@ -1482,6 +1504,7 @@ function prevTime(s){
 function commit(s,v){
   var k=keyOf(s);
   if(k==='count'){var n=parseInt(v,10);if(n>=2){count=n;buildSteps();}}
+  else if(k==='sameDate'){data.sameDate=(v==='no')?'no':'yes';buildSteps();}
   else if(k==='kind'){
     mKind=kindBy(v)?v:kinds()[0].id;
     fieldsBy('blank').concat(fieldsBy('set')).forEach(function(f){delete data[f.col];});
@@ -1511,15 +1534,16 @@ function showVal(f,v){
 function logKey(date,time){return date?date+' '+(time?String(time).replace(':',''):'0000'):'';}
 /* For a back-dated flight: the row it will take and the pages that change. null = it simply goes after the last flight. */
 function placement(){
-  var f=buildFlights()[0], key=logKey(f.B,f.C), logs=APP.logs||[];
+  var fl=buildFlights(), logs=APP.logs||[];
+  var keys=fl.map(function(f){return logKey(f.B,f.C);}).filter(Boolean).sort(), key=keys[0];
   if(!key||!logs.length) return null;
   var last=-1;
   logs.forEach(function(l,t){var k=logKey(l.date,l.time);if(!k||k<=key)last=t;});
   if(last+1>=logs.length) return null;
   var at=logs[last+1], tail=logs[logs.length-1], pages={};
   logs.slice(last+1).forEach(function(l){pages[l.page]=1;});
-  pages[tail.i+1>=APP.perPage?tail.page+1:tail.page]=1;
-  return {page:at.page,row:at.i+1,no:at.no,moved:logs.length-last-1,pages:Object.keys(pages).map(Number)};
+  pages[Math.floor(((tail.page-1)*APP.perPage+tail.i+fl.length)/APP.perPage)+1]=1;
+  return {page:at.page,row:at.i+1,no:at.no,moved:logs.length-last-1,n:fl.length,pages:Object.keys(pages).map(Number)};
 }
 function editBy(key){editing=true;idx=stepIndex(key);renderStep();}
 
@@ -1532,11 +1556,12 @@ function renderReview(){
   if(!isEdit&&skipped.length) h+='<div class="note">Left blank automatically: '+esc(skipped.join(', '))+'</div>';
   var pl=isEdit?null:placement();
   if(pl) h+='<div class="note warnn">📅 <b>Back-dated flight.</b> It goes on page '+pl.page+', row '+pl.row+' (#'+pl.no+') so your dates stay in order. '+
-    plural(pl.moved,'later flight')+(pl.moved===1?' moves':' move')+' down one row.</div>';
+    plural(pl.moved,'later flight')+(pl.moved===1?' moves':' move')+' down '+(pl.n>1?'to make room.':'one row.')+'</div>';
   if(!isEdit&&!online()) h+='<div class="banner b-off"><span class="netin">'+netSvg(false)+'</span> No signal. Saving keeps the flight on this phone and uploads it when you have signal.</div>';
   if(mode==='multi'){
     h+='<div class="card"><div class="row"><div><div class="k">Number of flights</div><span class="v">'+count+'</span></div><button class="edit" onclick="editBy(\'count\')">Edit</button></div>'+
-       '<div class="row"><div><div class="k">Kind</div><span class="v">'+esc(fk.name)+'</span></div><button class="edit" onclick="editBy(\'kind\')">Edit</button></div></div>';
+       '<div class="row"><div><div class="k">Kind</div><span class="v">'+esc(fk.name)+'</span></div><button class="edit" onclick="editBy(\'kind\')">Edit</button></div>'+
+       '<div class="row"><div><div class="k">Dates</div><span class="v">'+(data.sameDate==='no'?'A date for each flight':'Same date for all')+'</span></div><button class="edit" onclick="editBy(\'sameDate\')">Edit</button></div></div>';
   }
   if(preset.length){
     h+='<div class="card"><h3>Filled in for you</h3>';
@@ -1549,10 +1574,13 @@ function renderReview(){
   });
   h+='</div>';
   if(mode==='multi'){
-    h+='<div class="card"><h3>Local Time for each flight</h3>';
-    h+='<div class="row"><div><div class="k">Flight 1</div><span class="v'+(data.C?'':' empty')+'">'+esc(data.C||'— empty —')+'</span></div><button class="edit" onclick="editBy(\'C\')">Edit</button></div>';
-    for(var i=2;i<=count;i++){
-      h+='<div class="row"><div><div class="k">Flight '+i+'</div><span class="v'+(data['T'+i]?'':' empty')+'">'+esc(data['T'+i]||'— empty —')+'</span></div><button class="edit" onclick="editBy(\'T'+i+'\')">Edit</button></div>';
+    var dd=data.sameDate==='no';
+    h+='<div class="card"><h3>'+(dd?'Date and Local Time for each flight':'Local Time for each flight')+'</h3>';
+    for(var i=1;i<=count;i++){
+      var tk=i===1?'C':'T'+i, dk=i===1?'B':'B'+i, tv=data[tk];
+      h+='<div class="row"><div><div class="k">Flight '+i+'</div><span class="v'+(tv?'':' empty')+'">'+(dd?esc(fmtDate(flightDate(i)))+' · ':'')+esc(tv||'— empty —')+'</span></div>'+
+        '<span style="display:flex;gap:6px">'+(dd?'<button class="edit" onclick="editBy(\''+dk+'\')">Date</button>':'')+
+        '<button class="edit" onclick="editBy(\''+tk+'\')">'+(dd?'Time':'Edit')+'</button></span></div>';
     }
     h+='</div>';
   }
@@ -1573,7 +1601,7 @@ function buildFlights(){
   });
   var arr=[base];
   if(mode==='multi'){
-    for(var i=2;i<=count;i++){var o=Object.assign({},base);o.C=data['T'+i]||'';arr.push(o);}
+    for(var i=2;i<=count;i++){var o=Object.assign({},base);o.C=data['T'+i]||'';if(data.sameDate==='no'&&data['B'+i])o.B=data['B'+i];arr.push(o);}
   }
   return arr;
 }
@@ -1622,7 +1650,8 @@ function showSaved(r,op){
 function again(copy){
   var keep = copy ? Object.assign({},data) : {};
   keep.B = keep.B || today();
-  Object.keys(keep).forEach(function(k){if(k.charAt(0)==='T')delete keep[k];});
+  Object.keys(keep).forEach(function(k){if(/^[TB]\d+$/.test(k))delete keep[k];});
+  if(mode==='multi') keep.sameDate=keep.sameDate||'yes';
   if(mode==='edit'){mode='log';curKind=kinds()[0].id;}
   data=keep; idx=0; editing=false; if(!copy) mKind=null;
   buildSteps(); renderStep();
@@ -1737,7 +1766,7 @@ function renderSettings(){
   var cf=conf()||{};
   h+='<div class="card"><h3>Connection</h3><div style="font-size:15px;margin-bottom:10px">'+(keyBad?'🔑 The key was rejected.':'✔ Connected to your logbook')+
     '<div class="k" style="word-break:break-all;margin-top:4px">…'+esc(String(cf.url||'').slice(-28))+' · key ••••'+esc(String(cf.key||'').slice(-4))+'</div></div>'+
-    '<button class="btn" style="width:100%" onclick="renderSetup()">Change link or key</button>'+
+    '<button class="btn" style="width:100%" onclick="changeConn()">Change link or key</button>'+
     '<button class="btn danger" style="width:100%;margin-top:10px" onclick="disconnect()">Disconnect this phone</button></div>';
   h+='<div class="card"><h3>App</h3><div style="font-size:15px">Version '+APP_VERSION+(APP.server?' · server v'+APP.server:'')+'</div>'+
     '<button class="btn" style="width:100%;margin-top:10px" onclick="checkUpdate(true)">Check for update</button></div>';
@@ -1759,15 +1788,22 @@ function testReminder(){
   if(!(APP.remind&&APP.remind.email)){notify('Save an email address first.');return;}
   server('testReminder',[],function(){notify('A test email was sent to '+APP.remind.email+'. Check your inbox (and spam).',{icon:'📧'});},'Sending…');
 }
-function setLock(m){
+async function setLock(m){
+  if(+prefs().lock===m) return;
   if(m&&!lsGet(PK)&&!(APP&&APP.hasPin)){notify('Create a PIN first.');return;}
+  if(!await phonePin('Change auto-lock','Enter your PIN to change this.')) return;
   setPref('lock',m); saveActive(true); rerender(); toast(m?'Locks after '+(m===60?'1 hour':m+' min'):'Auto-lock off');
+}
+async function changeConn(){
+  if(!await phonePin('Change link or key','Enter your PIN to continue.')) return;
+  renderSetup();
 }
 async function disconnect(){
   var q=qLoad().length;
   if(!await sheetAsk({icon:'🔌',danger:true,title:'Disconnect this phone?',
     msg:q?'There are flights on this phone that are not uploaded yet. They stay on this phone and upload after you connect again.':'The logbook stays safe in your Google Sheet. You need the link and the key to connect again.',
-    rows:[['Removed from this phone','Link, key, saved logbook copy']],ok:'Disconnect',danger:true})) return;
+    rows:[['Removed from this phone','Link, key, saved logbook copy']],ok:'Disconnect',danger:true,pin:true})) return;
+  if(!await phonePin('Disconnect this phone','Enter your PIN to continue.')) return;
   lsDel(CK); lsDel(AK); lsDel(PK); lsDel(LK); APP=null; keyBad='';
   renderSetup();
 }
@@ -2095,19 +2131,26 @@ function lockCheck(cold){
   var idle=cold?(function(){var s=0;try{s=+localStorage.getItem(ACTK)||0;}catch(e){}return s?Date.now()-s:Infinity;})():idleMs();
   if(idle>m*60000) showLock();
 }
+function phoneVerify(p){
+  if(Date.now()<lockWait) return Promise.reject(new Error('Too many wrong PINs. Wait '+Math.ceil((lockWait-Date.now())/1000)+' s.'));
+  return pinOnPhone(p).then(function(ok){
+    if(ok) return;
+    if(online()&&APP&&APP.hasPin) return verifyOnline(p);
+    throw new Error(lsGet(PK)?'Wrong PIN.':'Connect to signal to unlock.');
+  }).then(function(){lockFails=0;},function(e){
+    if(++lockFails>=5){lockFails=0;lockWait=Date.now()+60000;}
+    throw e;
+  });
+}
+/* Asks for the PIN for things that only change this phone (works without signal). true = PIN correct, or no PIN exists yet. */
+async function phonePin(title,msg){
+  if(!lsGet(PK)&&!(APP&&APP.hasPin)) return true;
+  var r=await pinPad({title:title,msg:msg,verify:phoneVerify});
+  return !!r;
+}
 async function showLock(){
   locked=true;
-  await pinPad({title:'Logbook locked',msg:'Enter your PIN',lock:true,verify:function(p){
-    if(Date.now()<lockWait) return Promise.reject(new Error('Too many wrong PINs. Wait '+Math.ceil((lockWait-Date.now())/1000)+' s.'));
-    return pinOnPhone(p).then(function(ok){
-      if(ok) return;
-      if(online()&&APP&&APP.hasPin) return verifyOnline(p);
-      throw new Error(lsGet(PK)?'Wrong PIN.':'Connect to signal to unlock.');
-    }).then(function(){lockFails=0;},function(e){
-      if(++lockFails>=5){lockFails=0;lockWait=Date.now()+60000;}
-      throw e;
-    });
-  }});
+  await pinPad({title:'Logbook locked',msg:'Enter your PIN',lock:true,verify:phoneVerify});
   locked=false; saveActive(true);
 }
 
