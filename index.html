@@ -323,7 +323,7 @@ setTimeout(window.__fail,7000);
 
 <script>
 /* ===== PIECE 1 of 2 ===== */
-var APP_VERSION='17.0';
+var APP_VERSION='17.1';
 /* ===== sheet headers, in order ===== */
 var FIELDS = [
   {col:'B', label:'Date', type:'date'},
@@ -531,6 +531,7 @@ function setApp(a){APP=a;lsSet(AK,a);if(screen==='tab')rerender();}
 function rerender(){var y=window.scrollY;showTab(tab,true);window.scrollTo(0,y);}
 function boot(){
   window.__booted=true;
+  navInit();
   regSW();
   window.addEventListener('online',function(){if(screen==='tab')rerender();if(conf()){refreshFromServer();checkUpdate();}});
   window.addEventListener('offline',function(){if(screen==='tab')rerender();});
@@ -592,6 +593,7 @@ function duePeriods(){
   return c.periods.filter(function(p){return p.complete&&p.flights>0&&(!p.printed||p.printed.stale);});
 }
 function setNav(on){
+  setTimeout(navSync,0);
   $('#tabs').classList.toggle('hidden',!on);
   $('#view').classList.toggle('withtabs',on);
   var due=duePeriods().length>0;
@@ -930,6 +932,55 @@ function backupCard(){
 function doBackup(){
   if(!online()){notify('You need signal for this.');return;}
   server('backupNow',[],function(r){setApp(r.app);notify(r.done?'Backup saved to your Google Drive.':r.reason);},'Backing up…');
+}
+
+/* ===== back gesture / back button: stays inside the app =====
+ * Whenever you are deeper than Home (a flight form, another tab, a pop-up) the app keeps one extra
+ * entry in the browser history. The phone's back gesture uses it up, and the app goes back one step
+ * instead of closing. On Home, back works as usual and leaves the app. */
+var navIgnore=0;
+function navAtGuard(){return !!(history.state&&history.state.uasGuard);}
+function navBackable(){
+  if(document.querySelector('.modal.lockm')) return false;
+  if(document.querySelector('.modal')) return true;
+  if(screen==='setup') return !!(conf()&&document.getElementById('sback'));
+  return screen!=='tab'||tab!=='home';
+}
+function navSync(){
+  if(navIgnore>0) return;                      // a history.back() of ours is still on its way
+  var b=navBackable(), at=navAtGuard();
+  if(b&&!at){try{history.pushState({uasGuard:1},'');}catch(e){}}
+  else if(!b&&at){
+    navIgnore=1;
+    try{history.back();}catch(e){navIgnore=0;return;}
+    setTimeout(function(){if(navIgnore){navIgnore=0;navSync();}},700);
+  }
+}
+function navBack(){
+  var busyEl=document.getElementById('busy');
+  if(busyEl&&!busyEl.classList.contains('hidden')) return;                    // saving: ignore
+  var ms=document.querySelectorAll('.modal:not(.lockm)');
+  if(ms.length){                                                              // close the top pop-up
+    var m=ms[ms.length-1], x=m.querySelector('[data-x]')||m.querySelector('[data-a="0"]');
+    if(x) x.click(); else m.click();
+    return;
+  }
+  if(screen==='setup'){var sb=document.getElementById('sback'); if(sb) sb.click(); return;}
+  if(screen==='flow'){
+    var fb=document.querySelector('#view .foot .btn');                        // first foot button = Back / Cancel
+    if(fb&&!fb.disabled) fb.click(); else showTab('home');
+    return;
+  }
+  if(tab!=='home') showTab('home');
+}
+function navInit(){
+  window.addEventListener('popstate',function(){
+    if(navIgnore>0){navIgnore=0;navSync();return;}
+    try{navBack();}catch(e){}
+    navSync();
+  });
+  try{new MutationObserver(function(){navSync();}).observe(document.body,{childList:true});}catch(e){}
+  navSync();
 }
 
 /* ===== END OF PIECE 1 of 2 – paste piece 2 directly below this line ===== */
