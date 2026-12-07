@@ -1,0 +1,2207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://cdnjs.cloudflare.com; manifest-src 'self'; worker-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#1e3a8a">
+<meta name="mobile-web-app-capable" content="yes">
+<title>UAS Logbook</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js" crossorigin="anonymous"></script>
+<style>
+  :root{
+    --bg:#f3f5f9; --card:#fff; --ink:#14213d; --muted:#6b7385; --line:#dfe3ec;
+    --brand:#1d4ed8; --brand2:#1e3a8a; --ok:#15803d; --warn:#b45309; --danger:#b91c1c;
+    --field:#fff; --sunk:#f3f5f9; --trk:#e8ecf5; --empty:#b0b6c4; --veil:rgba(255,255,255,.8);
+    --soft:color-mix(in srgb,var(--brand) 9%,#fff); --soft2:color-mix(in srgb,var(--brand) 17%,#fff); --hi:var(--brand2);
+    --warnbg:#fef3c7; --warnink:#78350f; --okbg:#dcfce7; --okink:#166534; --badbg:#fee2e2; --badink:#7f1d1d; --badline:#fecaca;
+  }
+  html.dark{
+    color-scheme:dark;
+    --bg:#0e131d; --card:#171f2e; --ink:#e7ebf3; --muted:#98a2b6; --line:#2a3448; --field:#111827; --sunk:#202a3c; --trk:#2a3448;
+    --empty:#5d677b; --veil:rgba(14,19,29,.86); --ok:#22a35a; --warn:#f59e0b; --danger:#f05252;
+    --soft:color-mix(in srgb,var(--brand) 22%,#171f2e); --soft2:color-mix(in srgb,var(--brand) 34%,#171f2e); --hi:color-mix(in srgb,var(--brand) 45%,#fff);
+    --warnbg:#3a2e12; --warnink:#fcd9a0; --okbg:#11301f; --okink:#86efac; --badbg:#3a1818; --badink:#fecaca; --badline:#5c2424;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+  #app{max-width:520px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column}
+  #view{flex:1;display:flex;flex-direction:column}
+  #view.withtabs{padding-bottom:84px}
+  .top{background:linear-gradient(135deg,var(--brand2),var(--brand));color:#fff;padding:calc(env(safe-area-inset-top,0px) + 18px) 18px 18px}
+  .top h1{margin:0;font-size:20px;letter-spacing:.3px}
+  .top .sub{opacity:.85;font-size:13px;margin-top:4px}
+  .pad{padding:16px 16px 20px;flex:1}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
+  .card h3{margin:0 0 10px;font-size:15px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.5px}
+  .stat{display:flex;gap:10px}
+  .stat div{flex:1;text-align:center}
+  .stat b{display:block;font-size:22px}
+  .stat span{font-size:12px;color:var(--muted)}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+  .grid2 .card{margin:0;text-align:center}
+  .grid2 b{display:block;font-size:24px}
+  .grid2 span{font-size:12px;color:var(--muted)}
+  .bigbtn{display:flex;align-items:center;gap:14px;width:100%;text-align:left;border:1px solid var(--line);background:var(--card);border-radius:16px;padding:16px;margin-bottom:12px;font-size:17px;font-weight:600;color:var(--ink);text-decoration:none}
+  .bigbtn small{display:block;font-weight:400;font-size:13px;color:var(--muted);margin-top:2px}
+  .bigbtn .ico{font-size:26px;width:38px;text-align:center}
+  .tools{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+  .tool{border:1px solid var(--line);background:var(--card);border-radius:14px;padding:12px 6px;font-size:13px;font-weight:600;color:var(--ink);text-align:center;text-decoration:none;display:flex;flex-direction:column;align-items:center;gap:4px}
+  .tool span{font-size:22px}
+  .tool.on{border-color:var(--brand);background:var(--soft);color:var(--hi)}
+  .progress{height:6px;background:rgba(255,255,255,.3);border-radius:3px;margin-top:12px;overflow:hidden}
+  .progress i{display:block;height:100%;background:#fff;border-radius:3px;transition:width .2s}
+  .grp{display:inline-block;background:var(--soft2);color:var(--hi);font-size:12px;font-weight:700;border-radius:999px;padding:4px 10px;margin-bottom:8px}
+  .star{background:var(--warnbg);color:var(--warnink)}
+  h2{margin:4px 0 14px;font-size:24px}
+  input[type=text],input[type=number],textarea{
+    width:100%;font-size:22px;padding:16px;border:2px solid var(--line);border-radius:14px;background:var(--field);color:var(--ink);outline:none;font-family:inherit}
+  input:focus,textarea:focus{border-color:var(--brand)}
+  input.caps{text-transform:uppercase;letter-spacing:1px}
+  textarea{min-height:140px;font-size:18px;resize:vertical}
+  .opts{display:flex;flex-direction:column;gap:10px}
+  .opt{padding:16px;border:2px solid var(--line);border-radius:14px;background:var(--card);font-size:20px;font-weight:600;text-align:left;color:var(--ink)}
+  .opt.sel{border-color:var(--brand);background:var(--soft);color:var(--hi)}
+  .chk{display:flex;align-items:center;gap:12px;margin-top:14px;font-size:16px;line-height:1.3}
+  .chk input{width:26px;height:26px;flex:none;accent-color:var(--brand)}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  .chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:9px 16px;font-size:15px;color:var(--ink)}
+  .chip.sel{background:var(--brand);border-color:var(--brand);color:#fff}
+  .stepper{display:flex;align-items:center;gap:12px}
+  .stepper button{width:64px;height:64px;font-size:30px;border-radius:16px;border:2px solid var(--line);background:var(--card);color:var(--ink)}
+  .stepper input{text-align:center;font-size:30px}
+
+  /* roller time picker (like the Samsung clock) – drawn with transforms, endless loop */
+  .wheels{position:relative;display:flex;justify-content:center;align-items:center;gap:6px;height:320px;margin-bottom:8px}
+  .wband{position:absolute;left:8%;right:8%;top:50%;height:64px;margin-top:-32px;background:var(--soft);border-radius:16px;z-index:0}
+  .wheel{position:relative;z-index:1;height:320px;width:120px;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
+  .wi{position:absolute;left:0;right:0;top:0;height:64px;display:flex;align-items:center;justify-content:center;font-size:42px;font-weight:600;color:#9aa3b5;font-variant-numeric:tabular-nums;font-family:"Courier New",ui-monospace,monospace;will-change:transform,opacity;backface-visibility:hidden;pointer-events:none}
+  .wi.cur{color:var(--hi);font-weight:800}
+  .wcolon{position:relative;z-index:1;font-size:46px;font-weight:800;color:var(--hi);padding-bottom:6px}
+  @media (max-height:720px){ .wheels,.wheel{height:192px} }
+
+  /* tap feedback */
+  button,.opt,.key,.chip,.prow,a.dl,.edit,.bigbtn,.tool,.dbtn{transition:transform .12s ease,filter .12s ease,background-color .12s ease}
+  .pressed{filter:brightness(.8);transform:scale(.965)}
+  .btn.primary.pressed,.btn.ok.pressed{filter:brightness(.7)}
+
+  .foot{position:sticky;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:12px 16px calc(env(safe-area-inset-bottom,0px) + 12px);display:flex;gap:10px;z-index:30}
+  .btn{flex:1;font-size:17px;font-weight:700;border-radius:14px;padding:15px 10px;border:2px solid var(--line);background:var(--card);color:var(--ink)}
+  .btn.primary{background:var(--brand);border-color:var(--brand);color:#fff;flex:1.6}
+  .btn.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+  .btn:disabled{opacity:.4}
+  .btn.skip{color:var(--muted)}
+  .btn.danger{color:var(--danger)}
+  .row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--line)}
+  .row:last-child{border-bottom:0}
+  .row .k,.k{font-size:13px;color:var(--muted)}
+  .row .v{font-size:17px;font-weight:600;word-break:break-word}
+  .row .v.empty{color:var(--empty);font-weight:400}
+  .edit{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 12px;font-size:14px;color:var(--brand);font-weight:600;white-space:nowrap}
+  .edit.danger{color:var(--danger)}
+  .note{background:var(--soft);color:var(--hi);border-radius:12px;padding:12px;font-size:14px;margin-bottom:12px}
+  .okbox{text-align:center;padding:26px 10px}
+  .okbox .big{font-size:56px}
+  input.search{font-size:17px;padding:12px 14px;margin-bottom:10px}
+  .banner{border-radius:12px;padding:12px;font-size:14px;margin-bottom:12px;line-height:1.4}
+  .b-off{background:var(--warnbg);color:var(--warnink)}
+  .b-q{background:var(--soft2);color:var(--hi)}
+  .b-due{background:var(--badbg);color:var(--badink)}
+  .banner .chip{margin-top:8px;padding:7px 14px;font-size:14px}
+
+  /* tabs */
+  #tabs{position:fixed;left:0;right:0;bottom:0;max-width:520px;margin:0 auto;background:var(--card);border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom,0px);z-index:20}
+  #tabs.hidden{display:none}
+  #tabs button{position:relative;flex:1;border:0;background:none;padding:9px 0 8px;font-size:11px;color:var(--muted);font-weight:600}
+  #tabs button span{display:block;font-size:22px;margin-bottom:2px}
+  #tabs button.on{color:var(--brand)}
+  .tdot{position:absolute;top:6px;left:calc(50% + 8px);width:11px;height:11px;border-radius:50%;background:var(--danger);border:2px solid var(--card)}
+
+  /* dashboard */
+  .bar{margin:9px 0}
+  .bar .lab{display:flex;justify-content:space-between;font-size:14px;margin-bottom:4px}
+  .bar .trk{height:10px;background:var(--trk);border-radius:6px;overflow:hidden}
+  .bar .trk i{display:block;height:100%;background:var(--brand);border-radius:6px}
+  .months{display:flex;align-items:flex-end;gap:8px;height:120px}
+  .months div{flex:1;text-align:center;font-size:11px;color:var(--muted);display:flex;flex-direction:column;justify-content:flex-end;height:100%}
+  .months i{display:block;background:var(--brand);border-radius:6px 6px 0 0;min-height:2px;margin-bottom:4px}
+  .months b{font-size:12px;color:var(--ink)}
+  .due{background:var(--badbg);border:1px solid var(--badline);border-radius:14px;padding:12px;margin-bottom:12px;color:var(--badink);font-size:14px;line-height:1.45}
+  .due b{font-size:16px}
+  .dacts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  .dbtn{flex:1;min-width:30%;text-align:center;text-decoration:none;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:11px 8px;font-size:14px;font-weight:700;color:var(--ink)}
+  .dbtn.primary{background:var(--brand);color:#fff;border-color:var(--brand)}
+  .ptrk{height:8px;background:var(--trk);border-radius:6px;overflow:hidden;margin:8px 0 4px}
+  .ptrk i{display:block;height:100%;background:var(--ok)}
+
+  /* logs */
+  .pghead{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:16px 0 8px}
+  .pghead b{font-size:16px;margin-right:4px}
+  .bdg{font-size:11px;font-weight:700;border-radius:999px;padding:3px 9px;white-space:nowrap}
+  .bdg.yes{background:var(--okbg);color:var(--okink)}
+  .bdg.no{background:var(--sunk);color:var(--muted)}
+  .bdg.stale{background:var(--warnbg);color:var(--warnink)}
+  .log{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:8px}
+  .log.q{border:2px dashed var(--soft2);background:var(--soft)}
+  .log.open{border-color:var(--brand);box-shadow:0 0 0 1px var(--brand)}
+  .log .h{display:flex;justify-content:space-between;font-weight:700}
+  .log .s{font-size:14px;color:var(--muted);margin-top:3px}
+  .log .t{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .log .t span{background:var(--soft);color:var(--hi);font-size:12px;font-weight:600;border-radius:8px;padding:3px 8px}
+  .log .acts{display:none;gap:8px;margin-top:10px}
+  .log.open .acts{display:flex}
+  .log .acts .edit{flex:1;padding:11px}
+  .prow{border:2px solid var(--line);background:var(--card);border-radius:14px;padding:12px 14px;margin-bottom:10px}
+  .prow.sel{border-color:var(--brand);background:var(--soft)}
+  .prow .k{font-size:13px;color:var(--muted);font-weight:400}
+  .prow .bw{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+  a.dl{display:block;text-align:center;text-decoration:none;font-size:17px;font-weight:700;border-radius:14px;padding:15px 10px;margin-top:10px;border:2px solid var(--line);color:var(--ink);background:var(--card)}
+  a.dl.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+
+  /* calendar (dd/mm/yyyy) */
+  .datebig{font-size:36px;font-weight:800;text-align:center;letter-spacing:2px;color:var(--hi);margin:0 0 12px;font-variant-numeric:tabular-nums}
+  .cal{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:10px}
+  .calhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+  .calhead button{width:48px;height:44px;font-size:24px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+  .calhead div{font-size:18px;font-weight:700}
+  .caldow,.calgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+  .caldow span{font-size:12px;color:var(--muted);font-weight:700;padding:4px 0}
+  .calgrid button{height:40px;border-radius:10px;border:0;background:var(--sunk);font-size:16px;font-weight:600;color:var(--ink)}
+  .calgrid button.blank{visibility:hidden}
+  .calgrid button.today{box-shadow:inset 0 0 0 2px var(--brand)}
+  .calgrid button.sel{background:var(--brand);color:#fff}
+
+  /* PIN pad */
+  .modal{position:fixed;inset:0;background:rgba(15,23,42,.55);display:flex;align-items:flex-end;justify-content:center;z-index:70}
+  .msheet{background:var(--card);width:100%;max-width:520px;border-radius:22px 22px 0 0;padding:20px 18px calc(env(safe-area-inset-bottom,0px) + 16px)}
+  .msheet h3{margin:0 0 6px;font-size:20px}
+  .mmsg{color:var(--muted);font-size:14px;line-height:1.4}
+  .dots{display:flex;justify-content:center;gap:14px;margin:18px 0 8px}
+  .dots i{width:16px;height:16px;border-radius:50%;border:2px solid var(--hi)}
+  .dots i.on{background:var(--hi)}
+  .perr{color:var(--danger);text-align:center;font-size:14px;min-height:20px;margin-bottom:8px;font-weight:600}
+  .keys{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .key{height:60px;border-radius:14px;border:1px solid var(--line);background:var(--sunk);font-size:26px;font-weight:600;color:var(--ink)}
+  .key.ok{background:var(--brand);color:#fff;border-color:var(--brand);font-size:20px}
+  .key:disabled{opacity:.35}
+  .shake{animation:sh .3s}
+  @keyframes sh{25%{transform:translateX(-10px)}75%{transform:translateX(10px)}}
+
+  #toast,#dlbar{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:#14213d;color:#fff;padding:12px 18px;border-radius:12px;font-size:15px;z-index:80;max-width:92%;text-align:center}
+  #toast{opacity:0;transition:opacity .2s;pointer-events:none}
+  #toast.on{opacity:1}
+  #dlbar a{color:#93c5fd;font-weight:700}
+
+  .busy{position:fixed;inset:0;background:var(--veil);display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;z-index:90;font-weight:600}
+  .hidden{display:none!important}
+  /* flight type editor */
+  .colrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0 6px}
+  .colrow .lbl{font-size:16px;font-weight:600}
+  .seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;flex:none}
+  .seg button{border:0;background:var(--card);padding:9px 10px;font-size:13px;font-weight:700;color:var(--muted)}
+  .seg button+button{border-left:1px solid var(--line)}
+  .seg button.on{background:var(--brand);color:#fff}
+  .seg button.on.b{background:#6b7385}
+  .seg button.on.s{background:var(--ok)}
+  input.vin,select.vin{width:100%;font-size:17px;padding:11px 12px;border:2px solid var(--line);border-radius:12px;background:var(--field);color:var(--ink);font-family:inherit;margin:2px 0 8px}
+  .icons{display:flex;flex-wrap:wrap;gap:8px}
+  .icons button{font-size:24px;width:50px;height:50px;border-radius:12px;border:2px solid var(--line);background:var(--card)}
+  .icons button.sel{border-color:var(--brand);background:var(--soft)}
+  .icons button{display:flex;align-items:center;justify-content:center;padding:0}
+  svg.di{width:1.15em;height:1.15em;vertical-align:-0.2em;display:inline-block}
+  .bigbtn .ico svg.di{width:34px;height:34px}
+  .icons button svg.di{width:32px;height:32px}
+  .lbl2{font-size:13px;color:var(--muted);font-weight:700;margin:14px 0 6px;text-transform:uppercase;letter-spacing:.5px}
+  .tag{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:2px 8px;background:var(--okbg);color:var(--okink);margin-left:6px;vertical-align:middle}
+  /* in-app confirm / message sheet */
+  .ask{text-align:center}
+  .ask .aico{width:64px;height:64px;margin:2px auto 10px;border-radius:50%;background:var(--soft);display:flex;align-items:center;justify-content:center;font-size:32px}
+  .ask .aico.warn{background:var(--badbg)}
+  .ask h3{margin:0 0 6px;font-size:21px}
+  .ask .amsg{color:var(--muted);font-size:15px;line-height:1.45;white-space:pre-line;margin:0 4px}
+  .ask .arows{background:var(--sunk);border-radius:14px;padding:2px 14px;margin:14px 0 4px;text-align:left}
+  .ask .arow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--line);font-size:15px;color:var(--muted)}
+  .ask .arow:last-child{border-bottom:0}
+  .ask .arow b{color:var(--ink);font-size:16px;text-align:right}
+  .ask .alock{font-size:13px;color:var(--muted);margin-top:12px}
+  .ask .abtns{display:flex;gap:10px;margin-top:16px}
+  .btn.red{background:var(--danger);border-color:var(--danger);color:#fff;flex:1.6}
+  /* connection icon (top right of each tab) */
+  .top{position:relative}
+  .top.hasnet{padding-right:66px}
+  .net{position:absolute;right:16px;top:calc(env(safe-area-inset-top,0px) + 16px);width:38px;height:38px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+  .net svg{width:24px;height:24px}
+  .netin svg{width:20px;height:20px;vertical-align:-4px}
+  .spin{width:44px;height:44px;border:5px solid var(--soft2);border-top-color:var(--brand);border-radius:50%;animation:s 1s linear infinite}
+  @keyframes s{to{transform:rotate(360deg)}}
+  /* v17 */
+  html.dark svg.di{background:#e9eef7;border-radius:9px;padding:2px}
+  html.dark .icons button svg.di{background:none}
+  .note.warnn{background:var(--warnbg);color:var(--warnink)}
+  .note.okn{background:var(--okbg);color:var(--okink)}
+  .tp{display:inline-block;color:#fff;font-size:11px;font-weight:800;border-radius:6px;padding:2px 7px;letter-spacing:.3px;vertical-align:1px}
+  .itag{display:inline-block;background:var(--warnbg);color:var(--warnink);font-size:11px;font-weight:700;border-radius:6px;padding:2px 7px;margin-left:6px;vertical-align:1px}
+  .log{border-left-width:5px}
+  .fchips{margin-top:12px}
+  .fchips .chip{font-size:14px;padding:8px 13px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .fchips .k{width:100%}
+  .fpanel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin:0 0 10px}
+  .fpanel .lbl2{margin:6px 0 2px}
+  .fpanel .chips{margin-top:6px}
+  .fpanel .chip{padding:7px 12px;font-size:14px}
+  .fpanel select{margin:6px 0 0}
+  .fbar{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+  .fbar input.search{margin:0;flex:1}
+  .fbtn{flex:none;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:12px 14px;font-size:15px;font-weight:700}
+  .fbtn.on{border-color:var(--brand);background:var(--soft);color:var(--hi)}
+  .lsum{font-size:14px;color:var(--muted);margin:2px 0 6px}
+  .segs{display:flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:8px}
+  .segs button{flex:1;border:0;background:var(--card);padding:10px 4px;font-size:14px;font-weight:700;color:var(--muted)}
+  .segs button+button{border-left:1px solid var(--line)}
+  .segs button.on{background:var(--brand);color:#fff}
+  .cur{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+  .cur:last-child{border-bottom:0}
+  .cur .dot{width:12px;height:12px;border-radius:50%;flex:none}
+  .cur .mid{flex:1;min-width:0}
+  .cur .rt{text-align:right;font-size:13px;color:var(--muted)}
+  .cur .rt b{display:block;font-size:15px;color:var(--ink)}
+  .sw{width:40px;height:40px;border-radius:50%;border:3px solid var(--card);box-shadow:0 0 0 2px var(--line)}
+  .sw.sel{box-shadow:0 0 0 3px var(--ink)}
+  .swrow{display:flex;gap:12px;flex-wrap:wrap;margin-top:8px}
+  .draft{background:var(--warnbg);color:var(--warnink);border-radius:14px;padding:12px 14px;margin-bottom:12px;font-size:15px;line-height:1.4}
+  .draft .dacts{margin-top:8px}
+  .modal.lockm{z-index:95;align-items:stretch;background:var(--bg)}
+  .modal.lockm .msheet{border-radius:0;display:flex;flex-direction:column;justify-content:center;max-width:520px;margin:0 auto;padding-top:calc(env(safe-area-inset-top,0px) + 20px);text-align:center}
+  .modal.lockm .keys{max-width:340px;margin:0 auto;width:100%}
+  .lockico{font-size:44px;margin-bottom:6px}
+  #updbar{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 10px);transform:translateX(-50%);background:var(--ok);color:#fff;padding:10px 12px 10px 16px;border-radius:14px;font-size:15px;font-weight:600;z-index:85;display:flex;gap:12px;align-items:center;box-shadow:0 4px 14px rgba(0,0,0,.25);max-width:94%}
+  #updbar.bad{background:var(--danger)}
+  #updbar button{border:0;background:#fff;color:#14532d;font-weight:800;border-radius:10px;padding:8px 12px;font-size:14px}
+  #updbar.bad button{color:#7f1d1d}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="view"><div style="padding:60px 20px;text-align:center;color:#6b7385;font-size:16px">Starting the logbook…</div></div>
+  <nav id="tabs" class="hidden">
+    <button data-t="home"><span>🏠</span>Home</button>
+    <button data-t="dash"><span>📊</span>Dashboard</button>
+    <button data-t="logs"><span>📋</span>Logs</button>
+    <button data-t="print"><span>🖨</span>Print</button>
+    <button data-t="set"><span>⚙️</span>Settings</button>
+  </nav>
+</div>
+<div id="busy" class="busy hidden"><div class="spin"></div><div id="busymsg"></div></div>
+<div id="toast"></div>
+<div id="dlbar" class="hidden"></div>
+<div id="updbar" class="hidden"></div>
+
+<script>
+/* Start-up check: if a piece of this file is missing or was cut off while pasting,
+   show which piece instead of a blank page. */
+window.__appErr=''; window.__parts=window.__parts||[];
+window.addEventListener('error',function(e){
+  if(!window.__appErr) window.__appErr=(e.message||'Script error')+(e.lineno?' (line '+e.lineno+')':'');
+});
+window.__fail=function(){
+  if(window.__booted) return;
+  var v=document.getElementById('view'); if(!v) return;
+  var bad=['1','2'].filter(function(n){return window.__parts.indexOf(n)<0;});
+  var t=document.createElement('div'); t.textContent=window.__appErr||'No error message was given.';
+  v.innerHTML='<div style="padding:28px 20px;font-family:sans-serif;line-height:1.5">'+
+    '<h2 style="margin:0 0 10px;font-size:22px">The app did not start</h2>'+
+    (bad.length?'<p style="margin:0 0 12px">index.html is incomplete. Missing or cut off: <b>piece '+bad.join(', ')+' of 2</b>.</p>':'<p style="margin:0 0 12px">Both pieces are there, but the app still did not start.</p>')+
+    '<p style="margin:0 0 12px">Each piece ends with a line that says “END OF PIECE …”. Open index.html on GitHub, tap ✏️, check those lines, paste the missing piece again and tap Commit changes. Then close the app and open it again.</p>'+
+    '<p style="margin:0;color:#b91c1c;font-size:14px">Error: '+t.innerHTML+'</p></div>';
+};
+setTimeout(window.__fail,7000);
+</script>
+
+<script>
+/* ===== PIECE 1 of 2 ===== */
+var APP_VERSION='17.0';
+/* ===== sheet headers, in order ===== */
+var FIELDS = [
+  {col:'B', label:'Date', type:'date'},
+  {col:'C', label:'Local Time', type:'time'},
+  {col:'D', label:'Type', type:'select', opt:'types'},
+  {col:'E', label:'Registration Marks', type:'caps'},
+  {col:'F', label:'Pilot or Pilot in Command', type:'select', opt:'pilots'},
+  {col:'G', label:'Details of flight and remarks', type:'area'},
+  {col:'H', group:'Instrument Time', label:'Actual Time', type:'hours'},
+  {col:'I', group:'Instrument Time', label:'FSTD Time', type:'hours'},
+  {col:'J', group:'Instructor Time', label:'SE', type:'hours'},
+  {col:'K', group:'Instructor Time', label:'ME', type:'hours'},
+  {col:'L', group:'Instructor Time', label:'FSTD Time', type:'hours'},
+  {col:'M', group:'Single engine aircraft', label:'Dual', type:'hours'},
+  {col:'N', group:'Single engine aircraft', label:'PIC', type:'hours'},
+  {col:'O', group:'Multi engine aircraft', label:'Dual', type:'hours'},
+  {col:'P', group:'Multi engine aircraft', label:'PIC', type:'hours'}
+];
+/* Flight types (buttons on Home). You change, rename and add them in the app: Settings → Flight types (PIN).
+   For each column a type either asks it, fills in a preset value, or leaves it blank. */
+var DEFAULT_KINDS = [
+  {id:'normal', name:'Log a flight', icon:'🛫', skip:['J','K','L'], set:{}},
+  {id:'instructor', name:'Log instructor flight', icon:'🎓', skip:['H','I','M','O'], set:{}}
+];
+/* Drone / RPAS icons are drawn here (there is no drone emoji). Their names start with # */
+var DRONE_SVG={
+  '#quad':'<g stroke="#334155" stroke-width="3.2" stroke-linecap="round"><line x1="11" y1="11" x2="37" y2="37"/><line x1="37" y1="11" x2="11" y2="37"/></g>'+
+    '<g fill="#93c5fd" fill-opacity=".6" stroke="#2563eb" stroke-width="1.6"><circle cx="10" cy="10" r="8"/><circle cx="38" cy="10" r="8"/><circle cx="10" cy="38" r="8"/><circle cx="38" cy="38" r="8"/></g>'+
+    '<g fill="#1e293b"><circle cx="10" cy="10" r="2.4"/><circle cx="38" cy="10" r="2.4"/><circle cx="10" cy="38" r="2.4"/><circle cx="38" cy="38" r="2.4"/></g>'+
+    '<rect x="16.5" y="17" width="15" height="14" rx="4.5" fill="#ef4444" stroke="#991b1b" stroke-width="1.4"/><circle cx="24" cy="24" r="3" fill="#fff"/><circle cx="24" cy="24" r="1.4" fill="#1e293b"/>',
+  '#hexa':'<g stroke="#334155" stroke-width="3" stroke-linecap="round"><line x1="24" y1="24" x2="24" y2="7"/><line x1="24" y1="24" x2="24" y2="41"/><line x1="24" y1="24" x2="9.3" y2="15.5"/><line x1="24" y1="24" x2="38.7" y2="15.5"/><line x1="24" y1="24" x2="9.3" y2="32.5"/><line x1="24" y1="24" x2="38.7" y2="32.5"/></g>'+
+    '<g fill="#86efac" fill-opacity=".6" stroke="#15803d" stroke-width="1.5"><circle cx="24" cy="7" r="6"/><circle cx="24" cy="41" r="6"/><circle cx="9.3" cy="15.5" r="6"/><circle cx="38.7" cy="15.5" r="6"/><circle cx="9.3" cy="32.5" r="6"/><circle cx="38.7" cy="32.5" r="6"/></g>'+
+    '<circle cx="24" cy="24" r="7.5" fill="#f59e0b" stroke="#92400e" stroke-width="1.4"/><circle cx="24" cy="24" r="2.6" fill="#fff"/>',
+  '#camdr':'<g fill="#93c5fd" fill-opacity=".7" stroke="#2563eb" stroke-width="1.4"><ellipse cx="9" cy="11" rx="8" ry="2.2"/><ellipse cx="39" cy="11" rx="8" ry="2.2"/></g>'+
+    '<g stroke="#334155" stroke-width="2.6" stroke-linecap="round"><line x1="9" y1="12" x2="9" y2="17"/><line x1="39" y1="12" x2="39" y2="17"/><line x1="9" y1="17" x2="39" y2="17"/><line x1="16" y1="25" x2="12" y2="37"/><line x1="32" y1="25" x2="36" y2="37"/><line x1="8" y1="37" x2="16" y2="37"/><line x1="32" y1="37" x2="40" y2="37"/></g>'+
+    '<rect x="14" y="14" width="20" height="11" rx="4" fill="#e5e7eb" stroke="#475569" stroke-width="1.6"/>'+
+    '<line x1="24" y1="25" x2="24" y2="28" stroke="#334155" stroke-width="2.4"/><rect x="18.5" y="28" width="11" height="8" rx="2.5" fill="#1e293b"/><circle cx="24" cy="32" r="2.4" fill="#60a5fa"/>',
+  '#fwing':'<path d="M24 4c2 0 3 2 3 5v30l6 4v2H15v-2l6-4V9c0-3 1-5 3-5z" fill="#e5e7eb" stroke="#475569" stroke-width="1.5" stroke-linejoin="round"/>'+
+    '<path d="M3 21l18-3h6l18 3v4l-18-1h-6L3 25z" fill="#f97316" stroke="#9a3412" stroke-width="1.5" stroke-linejoin="round"/>'+
+    '<circle cx="24" cy="10" r="2" fill="#1e293b"/><line x1="18" y1="46" x2="30" y2="46" stroke="#2563eb" stroke-width="2" stroke-linecap="round"/>',
+  '#vtol':'<path d="M3 21l18-3h6l18 3v4l-18-1h-6L3 25z" fill="#a78bfa" stroke="#5b21b6" stroke-width="1.5" stroke-linejoin="round"/>'+
+    '<path d="M24 5c2 0 3 2 3 5v28l5 3v2H16v-2l5-3V10c0-3 1-5 3-5z" fill="#e5e7eb" stroke="#475569" stroke-width="1.5" stroke-linejoin="round"/>'+
+    '<g stroke="#334155" stroke-width="2.4" stroke-linecap="round"><line x1="12" y1="10" x2="12" y2="36"/><line x1="36" y1="10" x2="36" y2="36"/></g>'+
+    '<g fill="#93c5fd" fill-opacity=".6" stroke="#2563eb" stroke-width="1.4"><circle cx="12" cy="9" r="5.5"/><circle cx="36" cy="9" r="5.5"/><circle cx="12" cy="37" r="5.5"/><circle cx="36" cy="37" r="5.5"/></g>',
+  '#rc':'<line x1="37" y1="16" x2="42" y2="3" stroke="#334155" stroke-width="2.6" stroke-linecap="round"/><circle cx="42" cy="3" r="2" fill="#334155"/>'+
+    '<rect x="4" y="15" width="40" height="27" rx="8" fill="#334155"/><rect x="18" y="19" width="12" height="7" rx="1.5" fill="#86efac"/>'+
+    '<g fill="#1e293b" stroke="#94a3b8" stroke-width="1.4"><circle cx="13" cy="31" r="6"/><circle cx="35" cy="31" r="6"/></g>'+
+    '<g fill="#ef4444"><circle cx="13" cy="29" r="2.4"/><circle cx="36" cy="32" r="2.4"/></g><g stroke="#cbd5e1" stroke-width="1.8" stroke-linecap="round"><line x1="13" y1="31" x2="13" y2="29"/><line x1="35" y1="31" x2="36" y2="32"/></g>',
+  '#fpv':'<path d="M6 17h36a4 4 0 0 1 4 4v10a5 5 0 0 1-5 5H31l-4-5h-6l-4 5H7a5 5 0 0 1-5-5V21a4 4 0 0 1 4-4z" fill="#334155"/>'+
+    '<rect x="7" y="21" width="13" height="9" rx="3" fill="#38bdf8"/><rect x="28" y="21" width="13" height="9" rx="3" fill="#38bdf8"/>'+
+    '<path d="M10 17l3-6M38 17l-3-6" stroke="#475569" stroke-width="2.4" stroke-linecap="round"/><circle cx="13" cy="10" r="2" fill="#ef4444"/>',
+  '#spray':'<g stroke="#334155" stroke-width="3" stroke-linecap="round"><line x1="5" y1="12" x2="43" y2="12"/></g>'+
+    '<g fill="#86efac" fill-opacity=".7" stroke="#15803d" stroke-width="1.3"><ellipse cx="6" cy="9" rx="5.5" ry="1.8"/><ellipse cx="42" cy="9" rx="5.5" ry="1.8"/></g>'+
+    '<rect x="15" y="12" width="18" height="11" rx="4" fill="#22c55e" stroke="#166534" stroke-width="1.4"/>'+
+    '<line x1="8" y1="27" x2="40" y2="27" stroke="#475569" stroke-width="2.2" stroke-linecap="round"/><line x1="24" y1="23" x2="24" y2="27" stroke="#475569" stroke-width="2.2"/>'+
+    '<g fill="#3b82f6"><path d="M10 31c1.6 2.4 2.4 3.6 2.4 4.6a2.4 2.4 0 0 1-4.8 0c0-1 .8-2.2 2.4-4.6z"/><path d="M20 33c1.6 2.4 2.4 3.6 2.4 4.6a2.4 2.4 0 0 1-4.8 0c0-1 .8-2.2 2.4-4.6z"/><path d="M28 33c1.6 2.4 2.4 3.6 2.4 4.6a2.4 2.4 0 0 1-4.8 0c0-1 .8-2.2 2.4-4.6z"/><path d="M38 31c1.6 2.4 2.4 3.6 2.4 4.6a2.4 2.4 0 0 1-4.8 0c0-1 .8-2.2 2.4-4.6z"/></g>',
+  '#bvlos':'<path d="M2 24s8-12 22-12 22 12 22 12-8 12-22 12S2 24 2 24z" fill="#fff" stroke="#334155" stroke-width="2.4"/><circle cx="24" cy="24" r="6.5" fill="#2563eb"/><circle cx="24" cy="24" r="2.6" fill="#1e293b"/>'+
+    '<line x1="7" y1="41" x2="41" y2="7" stroke="#ef4444" stroke-width="3.4" stroke-linecap="round"/>',
+  '#gcs':'<rect x="4" y="7" width="40" height="27" rx="3" fill="#334155"/><rect x="7" y="10" width="34" height="21" rx="1.5" fill="#bfdbfe"/>'+
+    '<path d="M10 27l7-8 6 5 7-9 8 12z" fill="#86efac" stroke="#15803d" stroke-width="1" stroke-linejoin="round"/><path d="M12 14l8 3 7-2 9 4" fill="none" stroke="#ef4444" stroke-width="1.6" stroke-dasharray="2.5 2"/><circle cx="36" cy="19" r="2" fill="#ef4444"/>'+
+    '<rect x="20" y="34" width="8" height="5" fill="#475569"/><rect x="13" y="39" width="22" height="3" rx="1.5" fill="#334155"/>'
+};
+var ICONS = ['#quad','#hexa','#camdr','#fwing','#vtol','#rc','#fpv','#spray','#bvlos','#gcs',
+  '🚁','🛩️','🛫','✈️','🎓','📡','🗺️','📍','🧭','🔋','🔍','🌾','🏗️','🚨','💻','🛰️','🪂','🎯','📷','🌙','🧪','📦'];
+function iconHtml(ic,fallback){
+  ic=ic||fallback||'';
+  if(DRONE_SVG[ic]) return '<svg class="di" viewBox="0 0 48 48" aria-hidden="true">'+DRONE_SVG[ic]+'</svg>';
+  return esc(ic);
+}
+function kinds(){return (APP&&APP.kinds&&APP.kinds.length)?APP.kinds:DEFAULT_KINDS;}
+function kindBy(id){return kinds().filter(function(k){return k.id===id;})[0]||null;}
+function colMode(k,c){
+  if(k.set&&k.set[c]!=null&&String(k.set[c])!=='') return 'set';
+  return (k.skip||[]).indexOf(c)>=0?'blank':'ask';
+}
+function countMode(k,m){return FIELDS.filter(function(f){return colMode(k,f.col)===m;}).length;}
+var HRS_LABELS = ['Instrument · Actual','Instrument · FSTD','Instructor · SE','Instructor · ME','Instructor · FSTD','Single engine · Dual','Single engine · PIC','Multi engine · Dual','Multi engine · PIC'];
+var MN=['January','February','March','April','May','June','July','August','September','October','November','December'];
+
+var curKind=null, repeating=false;
+var APP=null, tab='home', screen='tab', mode='log', idx=0, steps=[], data={}, count=2, mKind=null, editing=false;
+var selPage=0, logPage=0, logQuery='', editLog=null, editPin=null, lastResult=null;
+
+/* ===== helpers ===== */
+function $(s){return document.querySelector(s);}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function pad2(n){return (n<10?'0':'')+n;}
+function busy(on,msg){$('#busy').classList.toggle('hidden',!on);$('#busymsg').textContent=msg||'';}
+function errMsg(e){var m=(e&&e.message)?e.message:String(e);return m.replace(/^(Error|Exception|ScriptError):\s*/i,'');}
+function online(){return navigator.onLine!==false;}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8);}
+/* ===== talking to your Apps Script (Code.gs) – every request carries the secret key ===== */
+var CK='uasConf7', keyBad='';
+function conf(){var c=lsGet(CK);return c&&c.url&&c.key?c:null;}
+function call(fn,args,ms){
+  var c=conf();
+  if(!c) return Promise.reject(new Error('This phone is not connected to your logbook yet.'));
+  return apiCall(c,fn,args,ms).catch(function(e){
+    var cc=conf();
+    if((e.code==='BADKEY'||e.code==='NOKEY')&&cc&&cc.url===c.url&&cc.key===c.key){keyBad=errMsg(e);if(screen==='tab')rerender();}
+    throw e;
+  });
+}
+function apiCall(c,fn,args,ms){
+  var ctl=window.AbortController?new AbortController():null, t=ctl?setTimeout(function(){ctl.abort();},ms||90000):null;
+  return fetch(c.url,{method:'POST',redirect:'follow',cache:'no-store',credentials:'omit',
+      headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({k:c.key,fn:fn,a:args||[]}),signal:ctl?ctl.signal:undefined})
+    .then(function(r){return r.text();})
+    .then(function(txt){
+      clearTimeout(t);
+      var j=null; try{j=JSON.parse(txt);}catch(e){}
+      if(!j||typeof j!=='object') throw new Error('Your Apps Script sent an unexpected answer. Check that Code.gs is the v17 version and was deployed as a New version.');
+      if(!j.ok){var er=new Error(j.e||'Something went wrong.');er.code=j.code||'';throw er;}
+      return j.r;
+    },function(e){
+      clearTimeout(t);
+      if(e&&e.name==='AbortError') throw new Error('No answer from Google. Check your signal.');
+      throw new Error(online()?'Could not reach your logbook. Check your signal. If it keeps happening, check that the deployment has “Who has access: Anyone”.':'No signal.');
+    });
+}
+function server(fn,args,ok,msg){
+  busy(true,msg);
+  call(fn,args).then(function(r){busy(false);ok(r);}).catch(function(e){busy(false);notify(errMsg(e));});
+}
+function toast(msg){var t=$('#toast');t.textContent=msg;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(function(){t.classList.remove('on');},2800);}
+function today(){var d=new Date();return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate());}
+function utc(iso){return Date.UTC(+iso.slice(0,4),+iso.slice(5,7)-1,+iso.slice(8,10));}
+function dayDiff(a,b){return Math.round((utc(b)-utc(a))/86400000);}
+function addDaysC(iso,n){return new Date(utc(iso)+n*86400000).toISOString().slice(0,10);}
+function fmtDate(v){if(!v)return '';var p=v.split('-');return p.length===3?p[2]+'/'+p[1]+'/'+p[0]:v;}
+function fmtMin(m){return Math.floor(m/60)+' hr '+pad2(m%60)+' min';}
+function fmtAt(iso){
+  var d=new Date(iso); if(isNaN(d)) return '';
+  var M=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  return pad2(d.getDate())+' '+M[d.getMonth()]+' '+pad2(d.getHours())+':'+pad2(d.getMinutes());
+}
+function keyOf(s){return s.col||s.tkey||'count';}
+function titleOf(f){return (f.group?f.group+' — ':'')+f.label;}
+function isManualPilot(n){return !!n && (APP.pilots||[]).indexOf(n)<0;}
+function plural(n,w){return n+' '+w+(n===1?'':'s');}
+
+/* ===== storage on this phone (offline queue + last known logbook) ===== */
+var MEM={}, QK='uasQueue7', AK='uasApp7';
+function lsGet(k){try{var v=localStorage.getItem(k);return v?JSON.parse(v):(MEM[k]||null);}catch(e){return MEM[k]||null;}}
+function lsSet(k,v){MEM[k]=v;try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
+function lsDel(k){delete MEM[k];try{localStorage.removeItem(k);}catch(e){}}
+
+/* ===== look: light / dark / auto and the accent colour (kept on this phone) ===== */
+var PRK='uasPrefs7';
+var ACCENTS={blue:['#1d4ed8','#1e3a8a'],teal:['#0f766e','#134e4a'],purple:['#6d28d9','#4c1d95'],green:['#15803d','#14532d'],orange:['#c2410c','#7c2d12'],slate:['#334155','#0f172a']};
+function prefs(){return Object.assign({theme:'auto',accent:'blue',lock:15,cur:90},lsGet(PRK)||{});}
+function setPref(k,v){var p=prefs();p[k]=v;lsSet(PRK,p);applyPrefs();}
+function applyPrefs(){
+  var p=prefs(), r=document.documentElement, mq=window.matchMedia?matchMedia('(prefers-color-scheme: dark)'):null;
+  r.classList.toggle('dark',p.theme==='dark'||(p.theme==='auto'&&!!(mq&&mq.matches)));
+  var a=ACCENTS[p.accent]||ACCENTS.blue;
+  r.style.setProperty('--brand',a[0]); r.style.setProperty('--brand2',a[1]);
+  var m=document.querySelector('meta[name="theme-color"]'); if(m) m.setAttribute('content',a[1]);
+}
+applyPrefs();
+try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applyPrefs);}catch(e){}
+function qLoad(){return lsGet(QK)||[];}
+function qSave(q){lsSet(QK,q);}
+function inQ(id){return qLoad().some(function(o){return o.id===id;});}
+function enqueue(op){op.id=op.id||uid();op.at=Date.now();var q=qLoad();q.push(op);qSave(q);return op;}
+function qFlights(){var out=[];qLoad().forEach(function(op){if(op.op==='save')op.flights.forEach(function(f){out.push({op:op,f:f});});});return out;}
+/* is the "start a new page" choice on, counting changes still waiting to upload? */
+function effNewPage(){
+  var f=APP&&APP.next?APP.next.flag:false;
+  qLoad().forEach(function(op){if(op.op==='newPage')f=op.on;else if(op.op==='save')f=false;});
+  return f;
+}
+
+/* ===== upload queue: everything is stored on the phone first, then sent ===== */
+var flushing=null, RESULTS={}, qErr='';
+function flush(){
+  if(flushing) return flushing;
+  if(!online()||!qLoad().length) return Promise.resolve();
+  flushing=(async function(){
+    try{
+      while(true){
+        var q=qLoad(); if(!q.length) break;
+        var op=q[0], res=null;
+        if(op.op==='save') res=await call('saveFlights',[op.flights,{id:op.id,savePilots:op.savePilots||[]}],60000);
+        else if(op.op==='newPage') res=null;   // old offline new-page request: a new page now needs the PIN, so it is dropped
+        qSave(qLoad().filter(function(x){return x.id!==op.id;}));
+        RESULTS[op.id]=res; qErr='';
+        var app=res&&res.app?res.app:res;
+        if(app&&app.pages) setApp(app);
+      }
+    }catch(e){ qErr=errMsg(e); }
+    finally{ flushing=null; if(screen==='tab') rerender(); }
+  })();
+  return flushing;
+}
+function uploadNow(){
+  if(!online()){toast('No signal yet. It will upload by itself.');return;}
+  toast('Uploading…');
+  flush().then(function(){toast(qLoad().length?'Not uploaded yet: '+(qErr||'will retry'):'Everything is uploaded ✓');});
+}
+
+/* ===== boot ===== */
+var lastFetch=0;
+function setApp(a){APP=a;lsSet(AK,a);if(screen==='tab')rerender();}
+function rerender(){var y=window.scrollY;showTab(tab,true);window.scrollTo(0,y);}
+function boot(){
+  window.__booted=true;
+  regSW();
+  window.addEventListener('online',function(){if(screen==='tab')rerender();if(conf()){refreshFromServer();checkUpdate();}});
+  window.addEventListener('offline',function(){if(screen==='tab')rerender();});
+  document.addEventListener('visibilitychange',function(){
+    if(document.hidden){persistAct();return;}
+    if(conf()&&Date.now()-lastFetch>60000){refreshFromServer();checkUpdate();}
+    lockCheck();
+  });
+  setInterval(function(){if(conf()&&qLoad().length)flush();},30000);
+  setInterval(function(){if(!document.hidden)lockCheck();},20000);
+  if(!conf()){renderSetup();return;}
+  startApp();
+}
+function startApp(){
+  var c=lsGet(AK);
+  if(c&&c.pages){APP=c;showTab('home');} else busy(true,'Loading…');
+  lockCheck(true);
+  refreshFromServer(true);
+  setTimeout(checkUpdate,2500);
+}
+function refreshFromServer(first){
+  if(!conf()) return;
+  if(!online()){busy(false);if(!APP)noStart('No signal.');return;}
+  lastFetch=Date.now();
+  call('getAll',[],45000).then(function(a){
+    busy(false); var had=!!APP; APP=a; lsSet(AK,a); keyBad='';
+    if(screen==='tab'){ if(had) rerender(); else showTab('home'); }
+    flush().then(autoPeriods);
+  }).catch(function(e){
+    busy(false);
+    if(e&&(e.code==='BADKEY'||e.code==='NOKEY')&&!APP){renderSetup(errMsg(e));return;}
+    if(!APP) noStart(errMsg(e));
+    else if(first) toast('No signal – showing the logbook saved on this phone');
+  });
+}
+function noStart(msg){
+  $('#view').innerHTML='<div class="top"><h1>✈ U.A.S. Logbook</h1></div><div class="pad"><div class="card okbox"><div class="big">📴</div><h2>Can’t reach Google</h2>'+
+    '<div style="color:var(--muted)">'+esc(msg)+'<br>Open the app once with signal. After that it also works without signal.</div></div>'+
+    '<button class="btn primary" style="width:100%" onclick="busy(true,\'Loading…\');refreshFromServer(true)">Try again</button></div>';
+}
+
+/* ===== connection icon: green = online, grey with red line = no signal ===== */
+function netSvg(on){
+  var arcs='<path d="M2.5 9a14 14 0 0 1 19 0"/><path d="M5.5 12.4a9.5 9.5 0 0 1 13 0"/><path d="M8.6 15.7a5 5 0 0 1 6.8 0"/>';
+  return on
+    ? '<svg viewBox="0 0 24 24" aria-label="Online"><g fill="none" stroke="#16a34a" stroke-width="2.4" stroke-linecap="round">'+arcs+'</g><circle cx="12" cy="19.3" r="1.8" fill="#16a34a"/></svg>'
+    : '<svg viewBox="0 0 24 24" aria-label="No signal"><g fill="none" stroke="#9ca3af" stroke-width="2.4" stroke-linecap="round">'+arcs+'</g><circle cx="12" cy="19.3" r="1.8" fill="#9ca3af"/><line x1="4" y1="3.5" x2="20" y2="21" stroke="#dc2626" stroke-width="2.6" stroke-linecap="round"/></svg>';
+}
+function placeNet(){
+  var t=document.querySelector('#view .top'); if(!t) return;
+  var n=t.querySelector('.net');
+  if(!n){n=document.createElement('span');n.className='net';t.appendChild(n);t.classList.add('hasnet');}
+  n.innerHTML=netSvg(online());
+}
+
+/* ===== tabs ===== */
+function duePeriods(){
+  var c=APP&&APP.cycle; if(!c) return [];
+  return c.periods.filter(function(p){return p.complete&&p.flights>0&&(!p.printed||p.printed.stale);});
+}
+function setNav(on){
+  $('#tabs').classList.toggle('hidden',!on);
+  $('#view').classList.toggle('withtabs',on);
+  var due=duePeriods().length>0;
+  [].forEach.call(document.querySelectorAll('#tabs button'),function(b){
+    var t=b.getAttribute('data-t');
+    b.classList.toggle('on',t===tab);
+    var d=b.querySelector('.tdot');
+    if(t==='dash'&&due&&!d){d=document.createElement('i');d.className='tdot';b.appendChild(d);}
+    if(t==='dash'&&!due&&d) d.remove();
+  });
+}
+document.querySelectorAll('#tabs button').forEach(function(b){b.onclick=function(){showTab(b.getAttribute('data-t'));};});
+function showTab(t,keep){
+  tab=t; screen='tab'; setNav(true); if(!keep) window.scrollTo(0,0);
+  if(t==='home') renderHome();
+  else if(t==='dash') renderDash();
+  else if(t==='logs') renderLogs();
+  else if(t==='set') renderSettings();
+  else renderPrintTab();
+  placeNet();
+}
+
+/* ===== status badges + banners ===== */
+function badge(label,s){
+  if(!s) return '<span class="bdg no">'+label+': not yet</span>';
+  if(s.stale) return '<span class="bdg stale">⚠ '+label+' '+fmtAt(s.at)+' · changed since</span>';
+  return '<span class="bdg yes">✔ '+label+' '+fmtAt(s.at)+'</span>';
+}
+function badges(p){return badge('Printed',p.printed)+badge('Exported',p.exported);}
+function banners(){
+  var h='', qn=qFlights().length, ql=qLoad().length;
+  if(!online()){
+    h+='<div class="banner b-off"><span class="netin">'+netSvg(false)+'</span> <b>No signal.</b> You can still log flights. They are kept on this phone and upload by themselves when you have signal.'+
+      (qn?'<br><b>'+plural(qn,'flight')+' waiting to upload.</b>':'')+'</div>';
+  }else if(ql){
+    h+='<div class="banner b-q">⏳ <b>'+(qn?plural(qn,'flight'):plural(ql,'change'))+' waiting to upload.</b>'+
+      (qErr?'<br>'+esc(qErr):'')+'<br><button class="chip" onclick="uploadNow()">Upload now</button></div>';
+  }
+  if(APP&&APP.layout) h+='<div class="banner b-due">⚠️ <b>Sheet layout problem.</b> '+esc(APP.layout)+(qn?'<br>Your '+plural(qn,'flight')+' stay safe on this phone until it is fixed.':'')+'</div>';
+  if(keyBad) h+='<div class="banner b-due" onclick="renderSetup()">🔑 <b>Your logbook did not accept this phone’s secret key.</b> '+esc(keyBad)+'<br><button class="chip">Enter the key</button></div>';
+  var d=duePeriods().length;
+  if(d&&tab!=='dash') h+='<div class="banner b-due" onclick="showTab(\'dash\')">🖨 <b>60-day print due.</b> Tap to open the Dashboard.</div>';
+  var up=printSoon();
+  if(!d&&up&&tab==='home') h+='<div class="banner b-q" onclick="showTab(\'dash\')">🖨 60-day print due <b>'+(up.left===0?'today':(up.left===1?'tomorrow':'in '+up.left+' days'))+'</b> ('+fmtDate(up.due)+').</div>';
+  return h;
+}
+
+/* print due within 7 days (current period, has flights) */
+function printSoon(){
+  var c=APP&&APP.cycle; if(!c||!c.periods.length) return null;
+  var p=c.periods[c.periods.length-1]; if(p.complete||!p.flights) return null;
+  var left=dayDiff(today(),p.due);
+  return left<=7?{left:Math.max(0,left),due:p.due}:null;
+}
+
+/* ===== HOME ===== */
+function recentHtml(n){
+  var l=APP.logs.slice(-n).reverse();
+  if(!l.length) return '<div style="color:var(--muted)">No logs yet.</div>';
+  return l.map(function(x){return logCard(x,false);}).join('');
+}
+function nextSlot(){var n=APP.next, nf=effNewPage();return {nf:nf, s:nf?n.fresh:n.cont};}
+function renderHome(){
+  var ns=nextSlot(), qn=qFlights().length;
+  $('#view').innerHTML=
+    '<div class="top"><h1>✈ U.A.S. Logbook</h1><div class="sub">'+esc(APP.name)+' · Licence '+esc(APP.license)+'</div></div>'+
+    '<div class="pad">'+banners()+draftHtml()+
+      '<div class="card stat">'+
+        '<div><b>'+APP.total+(qn?'<small style="font-size:13px;color:var(--warn)"> +'+qn+'</small>':'')+'</b><span>Flights logged</span></div>'+
+        '<div><b>'+ns.s.page+'</b><span>Current page'+(ns.nf?' (new)':'')+'</span></div>'+
+        '<div><b>'+(ns.s.index+1)+'/'+APP.perPage+'</b><span>Next row</span></div>'+
+      '</div>'+
+      kinds().map(function(k){
+        var a=countMode(k,'ask'), s=countMode(k,'set');
+        return '<button class="bigbtn" data-kind="'+esc(k.id)+'" onclick="startFlow(\'log\',this.getAttribute(\'data-kind\'))"><span class="ico">'+iconHtml(k.icon,'🛫')+'</span><span>'+esc(k.name)+
+          '<small>'+plural(a,'question')+(s?' · '+s+' filled in for you':'')+'</small></span></button>';
+      }).join('')+
+      repeatBtn()+
+      '<button class="bigbtn" onclick="startFlow(\'multi\')"><span class="ico">🔁</span><span>Log multiple flights<small>Same details, a Local Time for each</small></span></button>'+
+      '<div class="tools">'+
+        '<button class="tool'+(ns.nf?' on':'')+'" onclick="newPageTool()"><span>📄</span>'+(ns.nf?'New page ✓':'New page')+'</button>'+
+        '<button class="tool" onclick="showTab(\'logs\');toast(\'Tap a flight to edit or remove it\')"><span>✏️</span>Edit / undo 🔒</button>'+
+        '<a class="tool" href="'+esc(APP.sheetUrl||'#')+'" target="_blank" rel="noopener"><span>📗</span>Open sheet</a>'+
+      '</div>'+
+      '<div class="card"><h3>Latest logs</h3>'+recentHtml(3)+'</div>'+
+    '</div>';
+}
+
+/* ===== start a new page (PIN) ===== */
+async function newPageTool(){
+  var n=APP.next, nf=effNewPage();
+  if(!nf&&n.cont.index===0){
+    notify('The next flight already goes on row 1 of page '+n.cont.page+'.',{icon:'📄',title:'Already on a fresh page'});return;
+  }
+  if(qLoad().length){
+    notify('Upload the flights waiting on this phone first, so they land on the right page.',{icon:'⏳',title:'Flights waiting to upload'});return;
+  }
+  var left=APP.perPage-n.cont.index, ok;
+  if(nf){
+    ok=await sheetAsk({icon:'📄',title:'Cancel the new page?',msg:'The next flight goes back on the next free row.',
+      rows:[['Next flight goes on','Page '+n.cont.page+' · row '+(n.cont.index+1)]],ok:'Cancel new page',cancel:'Keep it',pin:true});
+  }else{
+    ok=await sheetAsk({icon:'📄',title:'Start a new page?',
+      rows:[['Next flight goes on','Page '+n.fresh.page+' · row 1'],['Left empty on page '+n.cont.page,plural(left,'row')]],
+      ok:'Start new page',pin:true});
+  }
+  if(!ok) return;
+  var pin=await requirePin(nf?'Cancel the new page':'Start a new page','Enter your PIN to confirm.');
+  if(!pin) return;
+  server('setNewPagePin',[pin,!nf],function(a){
+    setApp(a); toast(nf?'New page cancelled':'Next flight goes on page '+n.fresh.page+', row 1');
+  },'Saving…');
+}
+
+/* ===== DASHBOARD ===== */
+function bar(label,val,max,text,color){
+  var w=max>0?Math.round(val/max*100):0;
+  return '<div class="bar"><div class="lab"><span>'+esc(label)+'</span><b>'+esc(text)+'</b></div><div class="trk"><i style="width:'+w+'%'+(color?';background:'+color:'')+'"></i></div></div>';
+}
+function fmtHM(m){return Math.floor(m/60)+' h '+pad2(m%60);}
+/* aircraft type colours (MR, FW, VTOL, SR …) */
+var TYPE_COL={MR:'#2563eb',FW:'#ea580c',VTOL:'#7c3aed',SR:'#059669'}, PAL=['#0891b2','#db2777','#65a30d','#ca8a04','#4f46e5','#dc2626'];
+function typeColor(t){
+  t=String(t||'').trim().toUpperCase(); if(!t) return '#94a3b8';
+  if(TYPE_COL[t]) return TYPE_COL[t];
+  var h=0; for(var i=0;i<t.length;i++) h=(h*31+t.charCodeAt(i))>>>0;
+  return PAL[h%PAL.length];
+}
+function typePill(t){return t?'<span class="tp" style="background:'+typeColor(t)+'">'+esc(t)+'</span>':'';}
+/* every flight incl. the ones waiting to upload: {date,type,reg,pilot,mins} */
+function allFlights(){
+  var out=(APP.logs||[]).map(function(l){return {date:l.date,type:l.type,reg:l.reg,pilot:l.pilot,mins:l.mins};});
+  qFlights().forEach(function(x){
+    var m=0; 'HIJKLMNOP'.split('').forEach(function(c){var v=parseFloat(String(x.f[c]||'').replace(',','.'));if(!isNaN(v))m+=Math.round(v*60);});
+    out.push({date:x.f.B,type:x.f.D,reg:x.f.E,pilot:x.f.F,mins:m,q:true});
+  });
+  return out;
+}
+
+/* ===== currency: when each aircraft type was last flown ===== */
+function currencyCard(){
+  var days=+prefs().cur||90, t=today(), by={}, order=[], anyLast='';
+  allFlights().forEach(function(x){
+    if(!x.date||x.date>t) return;
+    var k=x.type||'—';
+    if(!by[k]){by[k]={last:'',n:0};order.push(k);}
+    if(x.date>by[k].last) by[k].last=x.date;
+    if(dayDiff(x.date,t)<days) by[k].n++;
+    if(x.date>anyLast) anyLast=x.date;
+  });
+  var h='<div class="card"><h3>Currency · last '+days+' days</h3>';
+  if(!order.length) return h+'<div style="color:var(--muted)">No flights yet.</div>'+curChips(days)+'</div>';
+  order.sort(function(a,b){return by[a].last<by[b].last?1:-1;});
+  order.forEach(function(k){
+    var b=by[k], ago=dayDiff(b.last,t), until=addDaysC(b.last,days), left=days-ago;
+    var col=left<0?'var(--danger)':(left<=14?'var(--warn)':'var(--ok)');
+    h+='<div class="cur"><i class="dot" style="background:'+col+'"></i><div class="mid">'+(k==='—'?'<b>No type</b>':typePill(k))+
+      '<div class="k" style="margin-top:3px">Last flown '+fmtDate(b.last)+' · '+(ago===0?'today':(ago===1?'yesterday':ago+' days ago'))+'</div></div>'+
+      '<div class="rt"><b>'+b.n+'</b>'+(b.n===1?'flight':'flights')+'<br>'+(left<0?'<span style="color:var(--danger)">lapsed '+fmtDate(until)+'</span>':'until '+fmtDate(until))+'</div></div>';
+  });
+  return h+curChips(days)+'</div>';
+}
+function curChips(days){
+  return '<div class="chips">'+[30,60,90,180].map(function(n){return '<button class="chip'+(n===days?' sel':'')+'" onclick="setPref(\'cur\','+n+');rerender()">'+n+' days</button>';}).join('')+'</div>';
+}
+
+/* ===== totals by month, aircraft (registration) and type ===== */
+var totMode='month', totAll=false;
+function setTot(m){if(m===totMode)totAll=!totAll;else{totMode=m;totAll=false;}rerender();}
+function totalsCard(){
+  var g={}, keys=[];
+  allFlights().forEach(function(x){
+    var k=totMode==='month'?(x.date?x.date.slice(0,7):''):(totMode==='reg'?x.reg:x.type);
+    k=k||'—';
+    if(!g[k]){g[k]={n:0,m:0};keys.push(k);}
+    g[k].n++; g[k].m+=x.mins;
+  });
+  if(totMode==='month') keys.sort().reverse(); else keys.sort(function(a,b){return g[b].n-g[a].n||g[b].m-g[a].m;});
+  var max=Math.max.apply(null,keys.map(function(k){return g[k].n;}).concat([0]));
+  var show=totAll?keys:keys.slice(0,8);
+  var h='<div class="card"><h3>Totals</h3><div class="segs">'+[['month','Month'],['reg','Aircraft'],['type','Type']].map(function(s){
+    return '<button class="'+(s[0]===totMode?'on':'')+'" onclick="setTot(\''+s[0]+'\')">'+s[1]+'</button>';}).join('')+'</div>';
+  if(!keys.length) return h+'<div style="color:var(--muted)">No flights yet.</div></div>';
+  show.forEach(function(k){
+    var lab=k;
+    if(totMode==='month'&&k!=='—') lab=MN[+k.slice(5,7)-1]+' '+k.slice(0,4);
+    h+=bar(lab,g[k].n,max,plural(g[k].n,'flight')+' · '+fmtHM(g[k].m),totMode==='type'&&k!=='—'?typeColor(k):'');
+  });
+  if(keys.length>8) h+='<button class="chip" onclick="setTot(\''+totMode+'\')">'+(totAll?'Show fewer':'Show all '+keys.length)+'</button>';
+  return h+'</div>';
+}
+function renderDash(){
+  var d=APP.dash;
+  var maxCol=Math.max.apply(null,d.col.concat([0]));
+  var colBars=d.col.map(function(v,i){return v>0?bar(HRS_LABELS[i],v,maxCol,(Math.round(v*100)/100)+' h'):'';}).join('')||'<div style="color:var(--muted)">No hours logged yet.</div>';
+  var maxM=Math.max.apply(null,d.months.map(function(x){return x.flights;}).concat([0]));
+  var months=d.months.map(function(m){
+    var h=maxM>0?Math.round(m.flights/maxM*84):0;
+    return '<div><b>'+m.flights+'</b><i style="height:'+h+'px"></i>'+esc(m.label)+'</div>';
+  }).join('');
+  $('#view').innerHTML=
+    '<div class="top"><h1>Dashboard</h1><div class="sub">'+(d.lastDate?'Last flight: '+fmtDate(d.lastDate):'No flights yet')+'</div></div>'+
+    '<div class="pad">'+banners()+cycleCard()+
+      '<div class="grid2">'+
+        '<div class="card"><b>'+d.totalFlights+'</b><span>Total flights</span></div>'+
+        '<div class="card"><b>'+fmtMin(d.totalMin)+'</b><span>Total flight time</span></div>'+
+        '<div class="card"><b>'+d.monthFlights+'</b><span>Flights this month<br>'+fmtMin(d.monthMin)+'</span></div>'+
+        '<div class="card"><b>'+d.last30Flights+'</b><span>Last 30 days<br>'+fmtMin(d.last30Min)+'</span></div>'+
+      '</div>'+
+      currencyCard()+
+      '<div class="card"><h3>Flights per month</h3><div class="months">'+months+'</div></div>'+
+      totalsCard()+
+      '<div class="card"><h3>Hours by column</h3>'+colBars+'</div>'+
+      backupCard()+
+    '</div>';
+}
+
+/* ===== 60-DAY PRINT CYCLE ===== */
+var autoRunning=false, periodErr='';
+function periodBy(s){return (APP.cycle?APP.cycle.periods:[]).filter(function(p){return p.start===s;})[0];}
+function cycleCard(){
+  var c=APP.cycle, h='<div class="card"><h3>60-day print</h3>';
+  if(!c){
+    return h+'<div style="font-size:15px;line-height:1.45;margin-bottom:12px">Choose the date your 60-day print cycle starts. Every 60 days you get a reminder here, and a print-ready PDF of those 60 days of flights is saved to your Google Drive.</div>'+
+      '<button class="btn primary" style="width:100%" onclick="editCycle()">📅 Set start date</button></div>';
+  }
+  var ps=c.periods;
+  if(!ps.length){
+    return h+'<div style="font-size:15px">Your cycle starts on <b>'+fmtDate(c.start)+'</b>. The first print is due on '+fmtDate(addDaysC(c.start,c.days))+'.</div>'+
+      '<div style="margin-top:10px"><button class="edit" onclick="editCycle()">Change start date</button></div></div>';
+  }
+  duePeriods().slice().reverse().forEach(function(p){h+=dueHtml(p);});
+  var cur=ps[ps.length-1];
+  if(!cur.complete){
+    var t=today(), left=Math.max(0,dayDiff(t,cur.due)), day=Math.min(c.days,Math.max(1,dayDiff(cur.start,t)+1));
+    h+='<div style="font-size:15px"><b>Now:</b> '+fmtDate(cur.start)+' – '+fmtDate(cur.end)+'</div>'+
+      '<div class="ptrk"><i style="width:'+Math.round(day/c.days*100)+'%"></i></div>'+
+      '<div class="k">Day '+day+' of '+c.days+' · '+plural(cur.flights,'flight')+' · next print due <b>'+fmtDate(cur.due)+'</b> ('+(left===1?'tomorrow':'in '+left+' days')+')</div>'+
+      (cur.flights?'<div class="dacts"><button class="dbtn" onclick="periodDownload(\''+cur.start+'\')">⬇ PDF so far</button></div>':'');
+  }
+  var done=ps.filter(function(p){return p.complete&&duePeriods().indexOf(p)<0;}).reverse();
+  if(done.length){
+    h+='<div style="margin-top:14px">';
+    done.slice(0,6).forEach(function(p){
+      h+='<div class="row"><div><div class="v" style="font-size:15px">'+fmtDate(p.start)+' – '+fmtDate(p.end)+'</div><div class="k">'+
+        (p.flights?plural(p.flights,'flight')+' · ✔ Printed '+fmtAt(p.printed.at):'No flights – nothing to print')+'</div></div>'+
+        (p.file?'<a class="edit" href="'+esc(p.file.url)+'" target="_blank" rel="noopener">PDF</a>':'')+'</div>';
+    });
+    h+='</div>';
+  }
+  return h+'<div class="k" style="margin-top:12px">Cycle start: '+fmtDate(c.start)+' · <button class="edit" onclick="editCycle()">Change</button></div></div>';
+}
+function dueHtml(p){
+  var ready=p.file&&!p.file.stale;
+  var h='<div class="due"><b>🖨 Print due</b><div>'+fmtDate(p.start)+' – '+fmtDate(p.end)+' · '+plural(p.flights,'flight')+' · '+fmtMin(p.mins)+'</div>';
+  if(p.printed&&p.printed.stale) h+='<div>⚠ Changed after you printed it on '+fmtAt(p.printed.at)+'</div>';
+  h+='<div>'+(ready?'✔ PDF saved to Google Drive '+fmtAt(p.file.at):(autoRunning?'Saving the PDF to Google Drive…':(periodErr?'Could not save to Drive: '+esc(periodErr):'PDF not saved to Drive yet')))+'</div>';
+  h+='<div class="dacts">'+
+    (ready?'<a class="dbtn primary" href="'+esc(p.file.url)+'" target="_blank" rel="noopener">Open PDF to print</a>'
+          :'<button class="dbtn primary" onclick="periodToDrive(\''+p.start+'\')">Save PDF to Drive</button>')+
+    '<button class="dbtn" onclick="periodDownload(\''+p.start+'\')">⬇ Download</button>'+
+    '<button class="dbtn" onclick="periodPrinted(\''+p.start+'\')">✔ Mark printed</button></div></div>';
+  return h;
+}
+async function periodPdf(start){
+  var d=await call('getPeriodPrintData',[start]);
+  if(!d.pages.length) return null;
+  var bytes=await makePdf(d);
+  return {d:d,bytes:bytes,name:'UAS-Logbook-60-day-'+fmtDate(d.start).replace(/\//g,'-')+'-to-'+fmtDate(d.end).replace(/\//g,'-')+'.pdf'};
+}
+async function periodToDrive(start){
+  if(!online()){notify('You need signal for this.');return;}
+  if(typeof PDFLib==='undefined'){notify('The PDF maker did not load. Close the app and open it again with signal.');return;}
+  try{
+    busy(true,'Making the PDF…');
+    var r=await periodPdf(start);
+    if(!r){busy(false);notify('There are no flights in this period.');return;}
+    busy(true,'Saving to Google Drive…');
+    var a=await call('savePeriodPdf',[start,bytesToB64(r.bytes),r.d.hash]);
+    busy(false); periodErr=''; setApp(a); toast('Saved to Google Drive');
+  }catch(e){busy(false);notify(errMsg(e));}
+}
+async function periodDownload(start){
+  if(!online()){notify('You need signal for this.');return;}
+  if(typeof PDFLib==='undefined'){notify('The PDF maker did not load. Close the app and open it again with signal.');return;}
+  try{
+    busy(true,'Making the PDF…');
+    var r=await periodPdf(start); busy(false);
+    if(!r){notify('There are no flights in this period yet.');return;}
+    instantDownload({name:r.name,blob:new Blob([r.bytes],{type:'application/pdf'})});
+  }catch(e){busy(false);notify(errMsg(e));}
+}
+async function periodPrinted(start){
+  var p=periodBy(start); if(!p) return;
+  if(!await sheetAsk({icon:'🖨',title:'Mark as printed?',msg:'The reminder goes away until the next 60 days are over.',
+    rows:[['Period',fmtDate(p.start)+' – '+fmtDate(p.end)],['Flights',String(p.flights)]],ok:'Mark printed'})) return;
+  server('markPeriodPrinted',[start,p.hash],function(a){setApp(a);toast('Marked as printed');},'Saving…');
+}
+/* After a 60-day period ends, its PDF is made and saved to Drive automatically when the app opens. */
+async function autoPeriods(){
+  if(autoRunning||!APP||!APP.cycle||!online()||typeof PDFLib==='undefined') return;
+  var todo=APP.cycle.periods.filter(function(p){return p.complete&&p.flights>0&&(!p.file||p.file.stale);});
+  if(!todo.length) return;
+  autoRunning=true; if(screen==='tab'&&tab==='dash') rerender();
+  try{
+    for(var i=0;i<todo.length;i++){
+      var r=await periodPdf(todo[i].start); if(!r) continue;
+      var a=await call('savePeriodPdf',[todo[i].start,bytesToB64(r.bytes),r.d.hash]);
+      periodErr=''; setApp(a);
+    }
+  }catch(e){periodErr=errMsg(e);}
+  finally{autoRunning=false; if(screen==='tab') rerender();}
+}
+async function editCycle(){
+  var pin=await requirePin(APP.cycle?'Change the 60-day start date':'Set the 60-day start date','Enter your PIN to continue.');
+  if(!pin) return;
+  var back=tab, pick=APP.cycle?APP.cycle.start:today();
+  screen='flow'; setNav(false); window.scrollTo(0,0);
+  $('#view').innerHTML='<div class="top"><h1>60-day start date</h1><div class="sub">You get a print reminder every 60 days from this date</div></div>'+
+    '<div class="pad"><div id="calbox"></div><div class="note" id="cyn" style="margin-top:14px"></div></div>'+
+    '<div class="foot"><button class="btn" id="cx">Cancel</button><button class="btn primary" id="cs">Save</button></div>';
+  mountCal($('#calbox'),pick,function(iso){pick=iso;$('#cyn').textContent='First print due '+fmtDate(addDaysC(iso,60))+', then every 60 days after that.';});
+  $('#cx').onclick=function(){showTab(back);};
+  $('#cs').onclick=function(){server('setCycleStart',[pin,pick],function(a){setApp(a);showTab('dash');autoPeriods();},'Saving…');};
+}
+
+/* ===== BACKUP ===== */
+function backupCard(){
+  var b=APP.backup, info;
+  if(b&&b.at) info='Last backup: <b>'+fmtAt(b.at)+'</b> · '+b.count+' flights'+(b.url?'<br><a href="'+esc(b.url)+'" target="_blank" rel="noopener" style="color:var(--brand)">Open backup folder in Drive</a>':'');
+  else info='No backup yet.';
+  return '<div class="card"><h3>Google Drive backup</h3><div style="font-size:15px;margin-bottom:10px">'+info+'</div>'+
+    '<div style="font-size:13px;color:var(--muted);margin-bottom:12px">A copy of the whole logbook is saved to Drive every night, but only when logs have been added or changed.</div>'+
+    '<button class="btn primary" style="width:100%" onclick="doBackup()">☁ Back up now</button></div>';
+}
+function doBackup(){
+  if(!online()){notify('You need signal for this.');return;}
+  server('backupNow',[],function(r){setApp(r.app);notify(r.done?'Backup saved to your Google Drive.':r.reason);},'Backing up…');
+}
+
+/* ===== END OF PIECE 1 of 2 – paste piece 2 directly below this line ===== */
+window.__parts=(window.__parts||[]).concat('1');
+</script>
+<script>
+/* ===== PIECE 2 of 2 ===== */
+/* ===== LOGS ===== */
+function hrsTags(arr){
+  var t=[]; arr.forEach(function(h,i){if(h!==null&&h!==''&&h!==undefined)t.push('<span>'+esc(HRS_LABELS[i])+' '+esc(h)+'</span>');});
+  return t.length?'<div class="t">'+t.join('')+'</div>':'';
+}
+function isInstr(h){return [2,3,4].some(function(i){return h[i]!==null&&h[i]!==undefined&&h[i]!=='';});}
+function logCard(l,act){
+  return '<div class="log'+(act?' tap':'')+'"'+(act?' data-pg="'+l.page+'" data-i="'+l.i+'"':'')+' style="border-left-color:'+typeColor(l.type)+'">'+
+    '<div class="h"><span>#'+esc(l.no)+' · '+esc(l.dateDisp)+(isInstr(l.hrs)?'<span class="itag">🎓 Instructor</span>':'')+'</span><span>'+esc(l.time)+'</span></div>'+
+    '<div class="s">'+typePill(l.type)+(l.type?' ':'')+[l.reg,l.pilot].filter(String).map(esc).join(' · ')+'</div>'+
+    (l.remarks?'<div class="s">'+esc(l.remarks)+'</div>':'')+hrsTags(l.hrs)+
+    (act?'<div class="acts"><button class="edit" data-act="edit">✏️ Edit</button><button class="edit danger" data-act="rm">🗑 Remove</button></div>':'')+
+  '</div>';
+}
+function queuedCard(f){
+  return '<div class="log q" style="border-left-color:'+typeColor(f.D)+'"><div class="h"><span>⏳ '+esc(fmtDate(f.B)||'No date')+'</span><span>'+esc(f.C||'')+'</span></div>'+
+    '<div class="s">'+typePill(f.D)+(f.D?' ':'')+[f.E,f.F].filter(Boolean).map(esc).join(' · ')+'</div>'+
+    (f.G?'<div class="s">'+esc(f.G)+'</div>':'')+hrsTags('HIJKLMNOP'.split('').map(function(c){return f[c]||null;}))+'</div>';
+}
+var LF={per:'',type:'',reg:'',pilot:''}, lfOpen=false;
+var PERIODS=[['','All time'],['month','This month'],['30','Last 30 days'],['90','Last 90 days'],['year','This year']];
+function lfCount(){return ['per','type','reg','pilot'].filter(function(k){return LF[k];}).length;}
+function uniq(key){var s={},o=[];(APP.logs||[]).forEach(function(l){var v=String(l[key]||'').trim();if(v&&!s[v]){s[v]=1;o.push(v);}});return o.sort();}
+function renderLogs(){
+  var chips='<button class="chip'+(logPage===0?' sel':'')+'" onclick="setLogPage(0)">All pages</button>';
+  APP.pages.forEach(function(p){chips+='<button class="chip'+(logPage===p.page?' sel':'')+'" onclick="setLogPage('+p.page+')">Page '+p.page+'</button>';});
+  var n=lfCount(), panel='';
+  if(lfOpen){
+    var sel=function(id,key,label){var vs=uniq(key);return '<select class="vin" id="'+id+'"><option value="">'+label+'</option>'+vs.map(function(v){return '<option'+(v===LF[key==='reg'?'reg':'pilot']?' selected':'')+'>'+esc(v)+'</option>';}).join('')+'</select>';};
+    panel='<div class="fpanel"><div class="lbl2" style="margin-top:0">When</div><div class="chips">'+PERIODS.map(function(p){return '<button class="chip'+(LF.per===p[0]?' sel':'')+'" onclick="setLF(\'per\',\''+p[0]+'\')">'+p[1]+'</button>';}).join('')+'</div>'+
+      '<div class="lbl2">Type</div><div class="chips"><button class="chip'+(!LF.type?' sel':'')+'" onclick="setLF(\'type\',\'\')">All types</button>'+
+      uniq('type').map(function(t){return '<button class="chip'+(LF.type===t?' sel':'')+'" data-t="'+esc(t)+'" onclick="setLF(\'type\',this.getAttribute(\'data-t\'))">'+typePill(t)+'</button>';}).join('')+'</div>'+
+      '<div class="lbl2">Aircraft and pilot</div>'+sel('freg','reg','Any registration')+sel('fpil','pilot','Any pilot')+
+      (n?'<button class="chip" onclick="clearLF()">✕ Clear filters</button>':'')+'</div>';
+  }
+  $('#view').innerHTML=
+    '<div class="top"><h1>Logs</h1><div class="sub">'+APP.total+' flights on '+APP.pages.length+' page'+(APP.pages.length===1?'':'s')+' · tap a flight to edit or remove it (PIN)</div></div>'+
+    '<div class="pad">'+banners()+'<div class="fbar"><input class="search" id="q" type="search" placeholder="Search registration, pilot, remarks…" value="'+esc(logQuery)+'">'+
+    '<button class="fbtn'+(n||lfOpen?' on':'')+'" onclick="lfOpen=!lfOpen;renderLogs()">⚙ Filter'+(n?' ('+n+')':'')+'</button></div>'+panel+
+    '<div class="chips" style="margin:0 0 4px">'+chips+'</div><div class="lsum" id="lsum"></div><div id="loglist"></div></div>';
+  $('#q').addEventListener('input',function(){logQuery=this.value;drawLogs();});
+  if($('#freg')) $('#freg').onchange=function(){setLF('reg',this.value);};
+  if($('#fpil')) $('#fpil').onchange=function(){setLF('pilot',this.value);};
+  $('#loglist').addEventListener('click',onLogTap);
+  drawLogs();
+}
+function setLF(k,v){LF[k]=v;renderLogs();}
+function clearLF(){LF={per:'',type:'',reg:'',pilot:''};renderLogs();}
+function lfMatch(l){
+  var t=today();
+  if(LF.per){
+    if(!l.date) return false;
+    if(LF.per==='month'&&l.date.slice(0,7)!==t.slice(0,7)) return false;
+    if(LF.per==='year'&&l.date.slice(0,4)!==t.slice(0,4)) return false;
+    if((LF.per==='30'||LF.per==='90')&&(dayDiff(l.date,t)>=+LF.per||l.date>t)) return false;
+  }
+  if(LF.type&&l.type!==LF.type) return false;
+  if(LF.reg&&l.reg!==LF.reg) return false;
+  if(LF.pilot&&l.pilot!==LF.pilot) return false;
+  return true;
+}
+function setLogPage(p){logPage=p;renderLogs();}
+function drawLogs(){
+  var q=logQuery.trim().toLowerCase(), html='', cnt=0, mins=0;
+  var qf=qFlights();
+  if(qf.length&&!logPage&&!q&&!lfCount()){
+    html+='<div class="pghead"><b>Waiting to upload</b><span class="bdg stale">'+qf.length+'</span></div>'+
+      qf.slice().reverse().map(function(x){return queuedCard(x.f);}).join('');
+  }
+  APP.pages.forEach(function(p){
+    if(logPage&&p.page!==logPage) return;
+    var items=APP.logs.filter(function(l){
+      if(l.page!==p.page||!lfMatch(l)) return false;
+      if(!q) return true;
+      return [l.no,l.dateDisp,l.time,l.type,l.reg,l.pilot,l.remarks].join(' ').toLowerCase().indexOf(q)>=0;
+    });
+    if(!items.length) return;
+    cnt+=items.length; items.forEach(function(l){mins+=l.mins;});
+    html+='<div class="pghead"><b>Page '+p.page+'</b><span class="k">'+p.used+'/'+APP.perPage+'</span>'+badges(p)+'</div>'+
+      items.slice().reverse().map(function(l){return logCard(l,true);}).join('');
+  });
+  $('#loglist').innerHTML=html||'<div style="color:var(--muted);padding:12px 0">Nothing found.</div>';
+  $('#lsum').textContent=(q||lfCount()||logPage)?(cnt?plural(cnt,'flight')+' · '+fmtMin(mins):''):'';
+}
+function findLog(pg,i){return APP.logs.filter(function(l){return l.page===pg&&l.i===i;})[0];}
+function onLogTap(e){
+  var card=e.target.closest('.log.tap'); if(!card) return;
+  var l=findLog(+card.getAttribute('data-pg'),+card.getAttribute('data-i')); if(!l) return;
+  var a=e.target.closest('[data-act]');
+  if(a){ if(a.getAttribute('data-act')==='edit') startEdit(l); else removeLog(l); return; }
+  [].forEach.call(document.querySelectorAll('.log.open'),function(x){if(x!==card)x.classList.remove('open');});
+  card.classList.toggle('open');
+}
+
+/* ===== in-app confirm / message (instead of the browser pop-up) ===== */
+/* o: {icon, title, msg, rows:[[label,value]], ok, cancel, danger, pin, noCancel, warn}  →  Promise(true/false) */
+function sheetAsk(o){
+  return new Promise(function(resolve){
+    var m=document.createElement('div'); m.className='modal';
+    m.innerHTML='<div class="msheet ask">'+
+      (o.icon?'<div class="aico'+(o.warn||o.danger?' warn':'')+'">'+esc(o.icon)+'</div>':'')+
+      (o.title?'<h3>'+esc(o.title)+'</h3>':'')+
+      (o.msg?'<div class="amsg">'+esc(o.msg)+'</div>':'')+
+      (o.rows&&o.rows.length?'<div class="arows">'+o.rows.map(function(r){return '<div class="arow"><span>'+esc(r[0])+'</span><b>'+esc(r[1])+'</b></div>';}).join('')+'</div>':'')+
+      (o.pin?'<div class="alock">🔒 You will be asked for your PIN</div>':'')+
+      '<div class="abtns">'+(o.noCancel?'':'<button class="btn" data-a="0">'+esc(o.cancel||'Cancel')+'</button>')+
+      '<button class="btn '+(o.danger?'red':'primary')+'" data-a="1">'+esc(o.ok||'OK')+'</button></div></div>';
+    document.body.appendChild(m);
+    function close(v){document.removeEventListener('keydown',kd);m.remove();resolve(v);}
+    function kd(e){if(e.key==='Escape')close(false);else if(e.key==='Enter')close(true);}
+    document.addEventListener('keydown',kd);
+    m.addEventListener('click',function(e){
+      var b=e.target.closest('[data-a]'); if(b){close(b.getAttribute('data-a')==='1');return;}
+      if(e.target===m) close(false);
+    });
+  });
+}
+/* A message with one OK button. */
+function notify(msg,o){
+  o=o||{};
+  return sheetAsk({icon:o.icon||'ℹ️',title:o.title||'',msg:String(msg),ok:'OK',noCancel:true,warn:o.warn});
+}
+
+/* ===== PIN ===== */
+function pinPad(o){
+  return new Promise(function(resolve){
+    var pin='', wait=false;
+    var m=document.createElement('div'); m.className='modal';
+    m.innerHTML='<div class="msheet"><h3>'+esc(o.title)+'</h3><div class="mmsg">'+esc(o.msg||'')+'</div><div class="dots"></div><div class="perr"></div><div class="keys">'+
+      ['1','2','3','4','5','6','7','8','9','del','0','ok'].map(function(k){
+        return '<button class="key'+(k==='ok'?' ok':'')+'" data-k="'+k+'">'+(k==='del'?'⌫':(k==='ok'?'OK':k))+'</button>';
+      }).join('')+'</div>'+(o.lock?'':'<button class="btn" data-x style="width:100%;margin-top:12px">Cancel</button>')+'</div>';
+    if(o.lock){m.classList.add('lockm');m.querySelector('h3').insertAdjacentHTML('beforebegin','<div class="lockico">🔒</div>');}
+    document.body.appendChild(m);
+    var dots=m.querySelector('.dots'), perr=m.querySelector('.perr'), okb=m.querySelector('[data-k="ok"]');
+    function draw(){var h='';for(var i=0;i<6;i++)h+='<i class="'+(i<pin.length?'on':'')+'"></i>';dots.innerHTML=h;okb.disabled=pin.length<4||wait;}
+    function close(v){document.removeEventListener('keydown',kd);m.remove();resolve(v);}
+    function submit(){
+      if(!o.verify) return close(pin);
+      wait=true; perr.style.color='var(--muted)'; perr.textContent='Checking…'; draw();
+      o.verify(pin).then(function(){close(pin);}).catch(function(e){
+        wait=false; pin=''; perr.style.color=''; perr.textContent=errMsg(e);
+        dots.classList.remove('shake'); void dots.offsetWidth; dots.classList.add('shake'); buzz([40,40,40]); draw();
+      });
+    }
+    function press(k){
+      if(wait) return;
+      if(k==='del'){pin=pin.slice(0,-1);perr.textContent='';}
+      else if(k==='ok'){if(pin.length>=4)submit();return;}
+      else if(pin.length<6){pin+=k;perr.textContent='';}
+      draw();
+    }
+    function kd(e){if(/^\d$/.test(e.key))press(e.key);else if(e.key==='Backspace')press('del');else if(e.key==='Enter')press('ok');else if(e.key==='Escape'&&!o.lock)close(null);}
+    document.addEventListener('keydown',kd);
+    m.addEventListener('click',function(e){
+      var b=e.target.closest('[data-k]'); if(b){press(b.getAttribute('data-k'));return;}
+      if(!o.lock&&(e.target.closest('[data-x]')||e.target===m)) close(null);
+    });
+    draw();
+  });
+}
+async function createPinFlow(pre){
+  var a=await pinPad({title:'Create a PIN',msg:(pre||'')+'4 to 6 digits. You need it to edit, undo or remove flights, to start a new page and to change settings.'});
+  if(!a) return null;
+  var b=await pinPad({title:'Enter the new PIN again',msg:'To make sure it is right.'});
+  if(!b) return null;
+  if(a!==b){notify('The two PINs did not match. Please try again.');return null;}
+  try{busy(true,'Saving PIN…');await call('setPin',['',a]);busy(false);APP.hasPin=true;lsSet(AK,APP);rememberPin(a);toast('PIN created');return a;}
+  catch(e){busy(false);notify(errMsg(e));return null;}
+}
+/* Asks for the PIN and checks it with Google. Returns the PIN, or null if cancelled. */
+async function requirePin(title,msg){
+  if(!online()){notify('You need signal for this.');return null;}
+  if(!APP.hasPin) return await createPinFlow('You need a PIN first. ');
+  return await pinPad({title:title,msg:msg,verify:verifyOnline});
+}
+function verifyOnline(p){return call('verifyPin',[p]).then(function(){rememberPin(p);});}
+async function changePin(){
+  if(!online()){notify('You need signal for this.');return;}
+  if(!APP.hasPin){if(await createPinFlow())rerender();return;}
+  var old=await pinPad({title:'Enter your current PIN',verify:verifyOnline}); if(!old) return;
+  var a=await pinPad({title:'New PIN',msg:'4 to 6 digits.'}); if(!a) return;
+  var b=await pinPad({title:'Enter the new PIN again'}); if(!b) return;
+  if(a!==b){notify('The two PINs did not match. Nothing was changed.');return;}
+  server('setPin',[old,a],function(){rememberPin(a);toast('PIN changed');},'Saving…');
+}
+
+/* ===== roller wheel: endless loop, follows your finger, glides and snaps ===== */
+var WH=64, lastBuzz=0;
+function buzz(p){try{if(navigator.vibrate)navigator.vibrate(p);}catch(e){}}
+function tick(){var t=Date.now();if(t-lastBuzz>40){lastBuzz=t;buzz(4);}}
+function makeWheel(el,count,startIdx,onChange){
+  var pos=startIdx, cur=startIdx, H=el.clientHeight||320, ROWS=Math.ceil(H/WH)+3, pool=[], anim=0, drag=null, rafP=false;
+  for(var i=0;i<ROWS;i++){var d=document.createElement('div');d.className='wi';el.appendChild(d);pool.push({el:d,k:null,c:null});}
+  function mod(n){return ((n%count)+count)%count;}
+  function render(){
+    var mid=H/2-WH/2, base=Math.floor(pos)-Math.floor(ROWS/2)+1;
+    for(var k=base;k<base+ROWS;k++){
+      var p=pool[((k%ROWS)+ROWS)%ROWS], dist=Math.abs(k-pos);
+      if(p.k!==k){p.k=k;p.el.textContent=pad2(mod(k));}
+      p.el.style.transform='translate3d(0,'+(mid+(k-pos)*WH).toFixed(2)+'px,0) scale('+(1-Math.min(dist,3)*0.09).toFixed(3)+')';
+      p.el.style.opacity=Math.max(0,1-dist*0.3).toFixed(3);
+      var c=dist<0.5; if(p.c!==c){p.c=c;p.el.classList.toggle('cur',c);}
+    }
+    var v=mod(Math.round(pos));
+    if(v!==cur){cur=v;tick();onChange(v);}
+  }
+  function stop(){if(anim){cancelAnimationFrame(anim);anim=0;}}
+  function animateTo(target){
+    stop();
+    var from=pos, t0=0, dist=Math.abs(target-from), dur=Math.min(1100,Math.max(240,240+dist*55));
+    function step(now){
+      if(!t0) t0=now;
+      var t=Math.min(1,(now-t0)/dur), e=1-Math.pow(1-t,3);
+      pos=from+(target-from)*e; render();
+      if(t<1) anim=requestAnimationFrame(step);
+      else {anim=0; pos=mod(Math.round(target)); render();}
+    }
+    anim=requestAnimationFrame(step);
+  }
+  el.addEventListener('pointerdown',function(e){
+    stop(); try{el.setPointerCapture(e.pointerId);}catch(x){}
+    drag={id:e.pointerId,y:e.clientY,pos:pos,moved:false,s:[{t:performance.now(),y:e.clientY}]};
+  });
+  el.addEventListener('pointermove',function(e){
+    if(!drag||e.pointerId!==drag.id) return;
+    var dy=e.clientY-drag.y; if(Math.abs(dy)>5) drag.moved=true;
+    pos=drag.pos-dy/WH;
+    var now=performance.now(); drag.s.push({t:now,y:e.clientY});
+    while(drag.s.length>2&&now-drag.s[0].t>90) drag.s.shift();
+    if(!rafP){rafP=true;requestAnimationFrame(function(){rafP=false;render();});}
+  });
+  function end(e){
+    if(!drag||e.pointerId!==drag.id) return;
+    var s=drag.s, a=s[0], b=s[s.length-1], now=performance.now(), moved=drag.moved;
+    var v=(b.t>a.t&&now-b.t<80)?(b.y-a.y)/(b.t-a.t):0;   // px per ms
+    drag=null;
+    if(!moved){ var r=el.getBoundingClientRect(); animateTo(Math.round(pos+(e.clientY-r.top-H/2)/WH)); return; }
+    animateTo(Math.round(pos-(v*260)/WH));               // glide further on a fast flick, then snap
+  }
+  el.addEventListener('pointerup',end);
+  el.addEventListener('pointercancel',end);
+  el.addEventListener('wheel',function(e){e.preventDefault();animateTo(Math.round(pos)+(e.deltaY>0?1:-1));},{passive:false});
+  render();
+  return {set:function(i){var d=mod(i-cur);if(d>count/2)d-=count;animateTo(Math.round(pos)+d);}};
+}
+
+/* ===== calendar ===== */
+function mountCal(box,iso,onPick){
+  var cur=(iso&&/^\d{4}-\d\d-\d\d$/.test(iso))?iso:today(), vy=+cur.slice(0,4), vm=+cur.slice(5,7)-1;
+  box.innerHTML='<div class="datebig"></div><div class="cal"><div class="calhead"><button class="cprev">‹</button><div class="cttl"></div><button class="cnext">›</button></div>'+
+    '<div class="caldow"><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span><span>Su</span></div><div class="calgrid"></div></div>'+
+    '<div class="chips" style="justify-content:center"><button class="chip ctoday">Today</button></div>';
+  function q(s){return box.querySelector(s);}
+  function draw(){
+    q('.cttl').textContent=MN[vm]+' '+vy;
+    q('.datebig').textContent=fmtDate(cur);
+    var first=(new Date(vy,vm,1).getDay()+6)%7, dim=new Date(vy,vm+1,0).getDate(), g='', t=today();
+    for(var b=0;b<first;b++) g+='<button class="blank" disabled></button>';
+    for(var d=1;d<=dim;d++){
+      var x=vy+'-'+pad2(vm+1)+'-'+pad2(d);
+      g+='<button data-d="'+x+'" class="'+(x===cur?'sel ':'')+(x===t?'today':'')+'">'+d+'</button>';
+    }
+    q('.calgrid').innerHTML=g;
+    onPick(cur);
+  }
+  q('.calgrid').addEventListener('click',function(e){var b=e.target.closest('button[data-d]');if(!b)return;cur=b.getAttribute('data-d');draw();});
+  q('.cprev').onclick=function(){vm--;if(vm<0){vm=11;vy--;}draw();};
+  q('.cnext').onclick=function(){vm++;if(vm>11){vm=0;vy++;}draw();};
+  q('.ctoday').onclick=function(){cur=today();vy=+cur.slice(0,4);vm=+cur.slice(5,7)-1;draw();};
+  draw();
+}
+
+/* ===== tap feedback: darker + shrink on press, short vibration on tap ===== */
+var PRESS_SEL='button,.opt,.key,.chip,.prow,a.dl,.edit,.bigbtn,.tool,.dbtn';
+document.addEventListener('pointerdown',function(e){
+  var el=e.target.closest&&e.target.closest(PRESS_SEL);
+  if(!el||el.disabled) return;
+  el.classList.add('pressed');
+  var off=function(){setTimeout(function(){el.classList.remove('pressed');},150);};
+  el.addEventListener('pointerup',off,{once:true});
+  el.addEventListener('pointercancel',off,{once:true});
+  el.addEventListener('pointerleave',off,{once:true});
+},true);
+document.addEventListener('click',function(e){
+  var el=e.target.closest&&e.target.closest(PRESS_SEL);
+  if(!el||el.disabled) return;
+  buzz(el.id==='next'||el.classList.contains('ok')?[12,30,12]:10);
+},true);
+
+/* ===== FLOW ===== */
+function flowKind(){
+  if(mode==='edit') return null;                  // editing a flight shows every column
+  if(mode==='multi') return (mKind&&kindBy(mKind))||kinds()[0];
+  return kindBy(curKind)||kinds()[0];
+}
+function fieldsBy(m){var k=flowKind();if(!k)return m==='ask'?FIELDS:[];return FIELDS.filter(function(f){return colMode(k,f.col)===m;});}
+function activeFields(){return fieldsBy('ask');}
+function flowTitle(){
+  if(mode==='edit') return 'Edit flight #'+editLog.no;
+  if(mode==='multi') return 'Log multiple flights'+(mKind?' · '+flowKind().name:'');
+  return flowKind().name;
+}
+function startFlow(m,kid){
+  mode=m; curKind=kid||null; idx=0; data={B:today()}; count=2; mKind=null; editing=false; editLog=null; editPin=null; repeating=false;
+  buildSteps(); screen='flow'; setNav(false); renderStep();
+}
+function buildSteps(){
+  steps=[];
+  if(mode==='multi'){
+    steps.push({type:'count',label:'How many flights?'});
+    steps.push({type:'choice',label:'Which kind of flights?',choices:kinds().map(function(k){return {v:k.id,label:k.name,icon:k.icon};}),tkey:'kind'});
+  }
+  activeFields().forEach(function(f){steps.push(f);});
+  if(mode==='multi'){
+    for(var i=2;i<=count;i++) steps.push({type:'time',label:'Flight '+i+' of '+count+' — Local Time',tkey:'T'+i,extra:true});
+  }
+  steps.push({type:'review'});
+}
+var TIME_RE=/^([01]\d|2[0-3]):[0-5]\d$/;
+function normHours(v){return String(v).trim().replace(',','.');}
+function valid(s,v){
+  if(s.type==='count'){var n=parseInt(v,10);return n>=2&&n<=100;}
+  if(s.type==='hours'){return /^\d+(\.\d+)?$/.test(normHours(v));}
+  if(s.type==='time'){return TIME_RE.test(v);}
+  return String(v).trim()!=='';
+}
+
+function renderStep(){
+  var s=steps[idx];
+  window.scrollTo(0,0);
+  if(s.type==='review') return renderReview();
+  var k=keyOf(s);
+  var val;
+  if(k==='count') val=count;
+  else if(k==='kind') val=mKind||'';
+  else val=data[k]==null?'':data[k];
+  var total=steps.length-1;
+  var pct=Math.round(idx/total*100);
+  var input='';
+
+  if(s.type==='date'){
+    input='<div id="calbox"></div><input id="inp" type="hidden" value="'+esc(val)+'">';
+  }else if(s.type==='time'){
+    input='<div class="wheels"><div class="wband"></div><div class="wheel" id="wh"></div><div class="wcolon">:</div><div class="wheel" id="wm"></div></div>'+
+      '<div class="chips" style="justify-content:center"><button class="chip" id="wnow">Now</button></div><input id="inp" type="hidden" value="'+esc(val)+'">';
+  }else if(s.type==='select'){
+    var list=byUse(APP[s.opt]||[],s.col), canMan=(s.opt==='pilots'), isManP=canMan&&val!==''&&list.indexOf(val)<0;
+    input='<div class="opts" id="opts">'+list.map(function(o){
+      return '<button class="opt'+(o===val?' sel':'')+'" data-v="'+esc(o)+'">'+esc(o)+'</button>';
+    }).join('')+(canMan?'<button class="opt'+(isManP?' sel':'')+'" data-v="__manual">Manual entry</button>':'')+'</div>'+
+    (canMan?'<div id="manwrapP" class="'+(isManP?'':'hidden')+'" style="margin-top:12px">'+
+      '<input id="manP" type="text" autocomplete="off" autocapitalize="characters" value="'+(isManP?esc(val):'')+'">'+
+      '<label class="chk"><input type="checkbox" id="savep"'+(data.Fsave?' checked':'')+'> Save this name to the list for next time</label></div>':'')+
+    '<input id="inp" type="hidden" value="'+esc(val)+'">';
+  }else if(s.type==='choice'){
+    input='<div class="opts" id="opts">'+s.choices.map(function(o){
+      if(typeof o==='string') o={v:o,label:o};
+      return '<button class="opt'+(o.v===val?' sel':'')+'" data-v="'+esc(o.v)+'">'+(o.icon?iconHtml(o.icon)+' ':'')+esc(o.label)+'</button>';
+    }).join('')+'</div><input id="inp" type="hidden" value="'+esc(val)+'">';
+  }else if(s.type==='caps'){
+    input='<input id="inp" class="caps" type="text" autocomplete="off" autocapitalize="characters" value="'+esc(val)+'">'+freqChips(s.col,6);
+  }else if(s.type==='area'){
+    input='<textarea id="inp">'+esc(val)+'</textarea>'+freqChips(s.col,4);
+  }else if(s.type==='hours'){
+    var isMan = val!=='' && normHours(val)!=='0.33';
+    input='<div class="opts" id="opts">'+
+      '<button class="opt'+(val!==''&&!isMan?' sel':'')+'" data-v="0.33">0.33</button>'+
+      '<button class="opt'+(isMan?' sel':'')+'" data-v="manual">Manual entry</button></div>'+
+      '<div id="manwrap" class="'+(isMan?'':'hidden')+'" style="margin-top:12px"><input id="man" type="text" inputmode="decimal" autocomplete="off" value="'+(isMan?esc(val):'')+'"></div>'+
+      '<input id="inp" type="hidden" value="'+esc(val)+'">';
+  }else if(s.type==='count'){
+    input='<div class="stepper"><button id="dec">−</button><input id="inp" type="number" inputmode="numeric" min="2" max="100" value="'+val+'"><button id="inc">+</button></div>'+
+      '<div class="chips">'+[2,3,4,5,6,8,10].map(function(c){return '<button class="chip" data-n="'+c+'">'+c+'</button>';}).join('')+'</div>';
+  }
+
+  var badgesH='';
+  if(flowKind()&&flowKind().id==='instructor' && ['J','K','L'].indexOf(s.col)>=0) badgesH+='<span class="grp star">★ Instructor flight</span> ';
+  if(s.group) badgesH+='<span class="grp">'+esc(s.group)+'</span>';
+  var head=flowTitle();
+
+  $('#view').innerHTML =
+    '<div class="top"><h1>'+esc(head)+'</h1>'+
+      '<div class="sub">'+(mode==='edit'?'Change this field, then tap Done':(repeating&&editing?'Repeat last flight · set the time, then tap Done':'Step '+(idx+1)+' of '+total))+'</div>'+
+      '<div class="progress"><i style="width:'+pct+'%"></i></div></div>'+
+    '<div class="pad">'+badgesH+'<h2>'+esc(s.label)+'</h2>'+input+'</div>'+
+    '<div class="foot">'+
+      '<button class="btn" id="back">'+(idx===0&&!editing?'Cancel':'Back')+'</button>'+
+      ((s.type==='count'||s.type==='choice')?'':'<button class="btn skip" id="skip">'+(mode==='edit'?'Clear':'Skip')+'</button>')+
+      '<button class="btn primary" id="next">'+(editing?'Done':'Next')+'</button>'+
+    '</div>';
+
+  var inp=$('#inp'), nextBtn=$('#next');
+  function refresh(){nextBtn.disabled=!valid(s,inp.value);}
+
+  if(s.type==='time'){
+    var base=(val&&TIME_RE.test(val))?val:(prevTime(s)||nowStr());
+    var hh=+base.slice(0,2), mm=+base.slice(3,5);
+    var apply=function(){inp.value=pad2(hh)+':'+pad2(mm);refresh();};
+    var wH=makeWheel($('#wh'),24,hh,function(i){hh=i;apply();});
+    var wM=makeWheel($('#wm'),60,mm,function(i){mm=i;apply();});
+    $('#wnow').onclick=function(){var n=new Date();wH.set(n.getHours());wM.set(n.getMinutes());};
+    apply();
+  }else if(s.type==='date'){
+    mountCal($('#calbox'),val,function(iso){inp.value=iso;refresh();});
+  }else{
+    refresh();
+    inp.addEventListener('input',function(){
+      if(s.type==='caps'){var p=inp.selectionStart;inp.value=inp.value.toUpperCase();try{inp.setSelectionRange(p,p);}catch(e){}}
+      refresh();
+    });
+    inp.addEventListener('change',refresh);
+  }
+
+  if(s.type==='select'||s.type==='choice'){
+    $('#opts').addEventListener('click',function(e){
+      var b=e.target.closest('.opt'); if(!b)return;
+      [].forEach.call(document.querySelectorAll('.opt'),function(x){x.classList.toggle('sel',x===b);});
+      if(b.getAttribute('data-v')==='__manual'){
+        $('#manwrapP').classList.remove('hidden');
+        inp.value=$('#manP').value; $('#manP').focus(); refresh(); return;
+      }
+      if($('#manwrapP')) $('#manwrapP').classList.add('hidden');
+      inp.value=b.getAttribute('data-v');
+      refresh();
+    });
+  }
+  if($('#manP')){
+    $('#manP').addEventListener('input',function(){inp.value=this.value;refresh();});
+    $('#savep').addEventListener('change',function(){data.Fsave=this.checked;});
+  }
+  if(s.type==='hours'){
+    var man=$('#man');
+    $('#opts').addEventListener('click',function(e){
+      var b=e.target.closest('.opt'); if(!b)return;
+      [].forEach.call(document.querySelectorAll('.opt'),function(x){x.classList.toggle('sel',x===b);});
+      if(b.getAttribute('data-v')==='manual'){
+        $('#manwrap').classList.remove('hidden'); inp.value=man.value; man.focus();
+      }else{
+        $('#manwrap').classList.add('hidden'); inp.value='0.33';
+      }
+      refresh();
+    });
+    man.addEventListener('input',function(){inp.value=man.value;refresh();});
+  }
+  if($('#fchips')){
+    $('#fchips').addEventListener('click',function(e){
+      var b=e.target.closest('[data-fv]'); if(!b) return;
+      inp.value=b.getAttribute('data-fv'); refresh(); inp.focus();
+    });
+  }
+  saveDraft();
+  if(s.type==='count'){
+    document.querySelectorAll('.chip').forEach(function(c){c.onclick=function(){inp.value=c.getAttribute('data-n');refresh();};});
+    $('#dec').onclick=function(){inp.value=Math.max(2,(parseInt(inp.value,10)||2)-1);refresh();};
+    $('#inc').onclick=function(){inp.value=Math.min(100,(parseInt(inp.value,10)||1)+1);refresh();};
+  }
+  nextBtn.onclick=async function(){
+    if(s.col==='B'&&mode!=='edit'&&inp.value&&inp.value!==data.Bok){
+      var last=lastFlightDate();
+      if(last&&inp.value<last){
+        var go=await sheetAsk({icon:'📅',title:'Earlier than your last flight',
+          msg:'It will be placed in date order in your logbook.',
+          rows:[['This flight',fmtDate(inp.value)],['Last flight logged',fmtDate(last)]],ok:'Proceed',cancel:'Change date'});
+        if(!go) return;
+        data.Bok=inp.value;
+      }
+    }
+    commit(s,inp.value);advance();
+  };
+  if($('#skip')) $('#skip').onclick=function(){commit(s,'');advance();};
+  $('#back').onclick=function(){
+    if(editing){editing=false;idx=steps.length-1;return renderStep();}
+    if(idx===0){clearDraft();return showTab('home');}
+    if(valid(s,inp.value)) commit(s,inp.value);
+    idx--; renderStep();
+  };
+}
+function lastFlightDate(){
+  var last='';
+  (APP&&APP.logs||[]).forEach(function(l){if(l.date&&l.date>last)last=l.date;});
+  qFlights().forEach(function(x){if(x.f.B&&x.f.B>last)last=x.f.B;});
+  return last;
+}
+function nowStr(){var n=new Date();return pad2(n.getHours())+':'+pad2(n.getMinutes());}
+function prevTime(s){
+  if(!s.tkey||s.tkey.charAt(0)!=='T') return null;
+  var i=parseInt(s.tkey.slice(1),10);
+  var t=i===2?data.C:data['T'+(i-1)];
+  return (t&&TIME_RE.test(t))?t:null;
+}
+function commit(s,v){
+  var k=keyOf(s);
+  if(k==='count'){var n=parseInt(v,10);if(n>=2){count=n;buildSteps();}}
+  else if(k==='kind'){
+    mKind=kindBy(v)?v:kinds()[0].id;
+    fieldsBy('blank').concat(fieldsBy('set')).forEach(function(f){delete data[f.col];});
+    buildSteps();
+  }else if(s.type==='hours') data[k]=normHours(v);
+  else if(s.type==='caps') data[k]=String(v).trim().toUpperCase();
+  else data[k]=String(v).trim();
+}
+function advance(){
+  if(editing){editing=false;idx=steps.length-1;}
+  else idx++;
+  renderStep();
+}
+
+/* ===== REVIEW ===== */
+function stepIndex(key){
+  for(var i=0;i<steps.length;i++){if(keyOf(steps[i])===key)return i;}
+  return 0;
+}
+function showVal(f,v){
+  if(v===''||v==null) return '<span class="v empty">— empty —</span>';
+  var extra='';
+  if(f.col==='B') v=fmtDate(v);
+  if(f.col==='F'&&isManualPilot(v)) extra='<div class="k">'+(data.Fsave?'Typed in · will be added to the list':'Typed in · not added to the list')+'</div>';
+  return '<span class="v">'+esc(v)+'</span>'+extra;
+}
+function logKey(date,time){return date?date+' '+(time?String(time).replace(':',''):'0000'):'';}
+/* For a back-dated flight: the row it will take and the pages that change. null = it simply goes after the last flight. */
+function placement(){
+  var f=buildFlights()[0], key=logKey(f.B,f.C), logs=APP.logs||[];
+  if(!key||!logs.length) return null;
+  var last=-1;
+  logs.forEach(function(l,t){var k=logKey(l.date,l.time);if(!k||k<=key)last=t;});
+  if(last+1>=logs.length) return null;
+  var at=logs[last+1], tail=logs[logs.length-1], pages={};
+  logs.slice(last+1).forEach(function(l){pages[l.page]=1;});
+  pages[tail.i+1>=APP.perPage?tail.page+1:tail.page]=1;
+  return {page:at.page,row:at.i+1,no:at.no,moved:logs.length-last-1,pages:Object.keys(pages).map(Number)};
+}
+function editBy(key){editing=true;idx=stepIndex(key);renderStep();}
+
+function renderReview(){
+  saveDraft();
+  var fields=activeFields(), isEdit=mode==='edit';
+  var skipped=fieldsBy('blank').map(titleOf), preset=fieldsBy('set'), fk=flowKind();
+  var h='<div class="top"><h1>'+(isEdit?'Edit flight #'+esc(editLog.no):'Review')+'</h1><div class="sub">'+
+    (isEdit?'Page '+editLog.page+' · tap Edit on any line, then Save changes':esc(flowTitle())+' · check, then save to your sheet')+'</div></div><div class="pad">';
+  if(!isEdit&&skipped.length) h+='<div class="note">Left blank automatically: '+esc(skipped.join(', '))+'</div>';
+  var pl=isEdit?null:placement();
+  if(pl) h+='<div class="note warnn">📅 <b>Back-dated flight.</b> It goes on page '+pl.page+', row '+pl.row+' (#'+pl.no+') so your dates stay in order. '+
+    plural(pl.moved,'later flight')+(pl.moved===1?' moves':' move')+' down one row.</div>';
+  if(!isEdit&&!online()) h+='<div class="banner b-off"><span class="netin">'+netSvg(false)+'</span> No signal. Saving keeps the flight on this phone and uploads it when you have signal.</div>';
+  if(mode==='multi'){
+    h+='<div class="card"><div class="row"><div><div class="k">Number of flights</div><span class="v">'+count+'</span></div><button class="edit" onclick="editBy(\'count\')">Edit</button></div>'+
+       '<div class="row"><div><div class="k">Kind</div><span class="v">'+esc(fk.name)+'</span></div><button class="edit" onclick="editBy(\'kind\')">Edit</button></div></div>';
+  }
+  if(preset.length){
+    h+='<div class="card"><h3>Filled in for you</h3>';
+    preset.forEach(function(f){h+='<div class="row"><div><div class="k">'+esc(titleOf(f))+'</div><span class="v">'+esc(fk.set[f.col])+'</span><span class="tag">Preset</span></div></div>';});
+    h+='<div class="k" style="margin-top:6px">Change presets in Settings → Flight types.</div></div>';
+  }
+  h+='<div class="card">';
+  fields.forEach(function(f){
+    h+='<div class="row"><div><div class="k">'+esc(titleOf(f))+'</div>'+showVal(f,data[f.col])+'</div><button class="edit" onclick="editBy(\''+f.col+'\')">Edit</button></div>';
+  });
+  h+='</div>';
+  if(mode==='multi'){
+    h+='<div class="card"><h3>Local Time for each flight</h3>';
+    h+='<div class="row"><div><div class="k">Flight 1</div><span class="v'+(data.C?'':' empty')+'">'+esc(data.C||'— empty —')+'</span></div><button class="edit" onclick="editBy(\'C\')">Edit</button></div>';
+    for(var i=2;i<=count;i++){
+      h+='<div class="row"><div><div class="k">Flight '+i+'</div><span class="v'+(data['T'+i]?'':' empty')+'">'+esc(data['T'+i]||'— empty —')+'</span></div><button class="edit" onclick="editBy(\'T'+i+'\')">Edit</button></div>';
+    }
+    h+='</div>';
+  }
+  if(isEdit){
+    h+='</div><div class="foot"><button class="btn" onclick="editPin=null;showTab(\'logs\')">Cancel</button>'+
+       '<button class="btn ok" style="flex:1.6" onclick="saveEdit()">Save changes</button></div>';
+  }else{
+    h+='</div><div class="foot"><button class="btn" onclick="editing=false;idx=steps.length-2;renderStep()">Back</button>'+
+       '<button class="btn ok" style="flex:1.6" onclick="save()">Save '+(mode==='multi'?count+' flights':'flight')+'</button></div>';
+  }
+  $('#view').innerHTML=h;
+}
+function buildFlights(){
+  var k=flowKind(), base={};
+  FIELDS.forEach(function(f){
+    var m=k?colMode(k,f.col):'ask';
+    base[f.col]= m==='ask' ? (data[f.col]||'') : (m==='set' ? String(k.set[f.col]) : '');
+  });
+  var arr=[base];
+  if(mode==='multi'){
+    for(var i=2;i<=count;i++){var o=Object.assign({},base);o.C=data['T'+i]||'';arr.push(o);}
+  }
+  return arr;
+}
+
+/* ===== SAVE (works without signal) ===== */
+async function save(){
+  var w=saveChecks(buildFlights(),null);
+  if(w.length&&!await sheetAsk({icon:'⚠️',warn:true,title:'Check before saving',msg:w.map(function(x){return '• '+x;}).join('\n'),ok:'Save anyway',cancel:'Go back'})) return;
+  var pl=placement();
+  if(pl){
+    var done=(APP.pages||[]).filter(function(p){return pl.pages.indexOf(p.page)>=0&&(p.printed||p.exported);}).map(function(p){return p.page;});
+    if(done.length){
+      var ok=await sheetAsk({icon:'🖨',warn:true,title:'Printed pages will change',
+        msg:'Fitting this flight in moves later flights down one row, so these pages must be printed or exported again.',
+        rows:[['Already printed or exported','Page '+done.join(', ')]],ok:'Save anyway',cancel:'Go back'});
+      if(!ok) return;
+    }
+  }
+  var op=enqueue({op:'save',flights:buildFlights(),savePilots:(data.Fsave&&isManualPilot(data.F))?[data.F]:[]});
+  rememberLast(); clearDraft();
+  if(!online()){showSaved(null,op);return;}
+  busy(true,'Saving…');
+  var work=flush().then(function(){ if(inQ(op.id)&&online()&&!qErr) return flush(); });
+  var wait=new Promise(function(r){setTimeout(r,12000);});   // weak signal: don't keep you waiting, it keeps uploading in the background
+  Promise.race([work,wait]).then(function(){busy(false);showSaved(RESULTS[op.id]||null,op);});
+}
+function showSaved(r,op){
+  screen='flow'; setNav(false); window.scrollTo(0,0); lastResult=r;
+  var n=op.flights.length, h;
+  if(r){
+    var range=r.firstNo===r.lastNo?'#'+r.firstNo:'#'+r.firstNo+' – #'+r.lastNo;
+    h='<div class="top"><h1>Saved</h1></div><div class="pad"><div class="card okbox"><div class="big">✅</div>'+
+      '<h2>'+plural(r.saved,'flight')+' logged</h2><div style="color:var(--muted)">Log '+range+' · Page '+r.page+'</div>'+
+      (r.inserted?'<div class="note" style="margin:12px 0 0">📅 Placed in date order. Later flights moved down one row.</div>':'')+'</div>';
+  }else{
+    h='<div class="top"><h1>Saved on this phone</h1></div><div class="pad"><div class="card okbox"><div class="big">📱</div>'+
+      '<h2>'+plural(n,'flight')+' saved on this phone</h2><div style="color:var(--muted)">'+
+      (online()?'It could not be uploaded yet'+(qErr?' ('+esc(qErr)+')':'')+'. The app keeps trying.':'No signal right now. It uploads to your logbook by itself when you have signal.')+'</div></div>';
+  }
+  h+='<button class="bigbtn" onclick="again(true)"><span class="ico">📋</span><span>Log another<small>Copy the previous details</small></span></button>'+
+     '<button class="bigbtn" onclick="again(false)"><span class="ico">🆕</span><span>Log another<small>Start blank</small></span></button>'+
+     (r&&r.saved?'<button class="bigbtn" onclick="undoLast()"><span class="ico">↩️</span><span>Undo '+(r.saved>1?'these '+r.saved+' flights':'this flight')+'<small>Needs your PIN</small></span></button>':'')+
+     '<button class="bigbtn" onclick="showTab(\'home\')"><span class="ico">🏠</span><span>Home</span></button></div>';
+  $('#view').innerHTML=h;
+}
+function again(copy){
+  var keep = copy ? Object.assign({},data) : {};
+  keep.B = keep.B || today();
+  Object.keys(keep).forEach(function(k){if(k.charAt(0)==='T')delete keep[k];});
+  if(mode==='edit'){mode='log';curKind=kinds()[0].id;}
+  data=keep; idx=0; editing=false; if(!copy) mKind=null;
+  buildSteps(); renderStep();
+}
+async function undoLast(){
+  var r=lastResult; if(!r) return;
+  var items;
+  if(r.items){
+    items=r.items.map(function(x){var l=findLog(x.page,x.i);return l?{page:l.page,i:l.i,fp:l.fp}:null;});
+    if(items.some(function(x){return !x;})) items=[];
+  }else items=APP.logs.filter(function(l){return l.no>=r.firstNo&&l.no<=r.lastNo;}).map(function(l){return {page:l.page,i:l.i,fp:l.fp};});
+  if(!items.length){notify('Those flights were not found. Use the Logs tab instead.');return;}
+  var what=items.length>1?items.length+' flights (#'+r.firstNo+' – #'+r.lastNo+')':'flight #'+r.firstNo;
+  var pin=await requirePin('Undo '+what+'?','Enter your PIN to remove '+(items.length>1?'them':'it')+' from the logbook.');
+  if(!pin) return;
+  server('removeFlights',[pin,items,{restoreNewPage:!!r.startedNewPage,reflow:!!r.inserted}],function(a){lastResult=null;APP=a;lsSet(AK,a);toast('Undone');showTab('home');},'Undoing…');
+}
+
+/* ===== EDIT / REMOVE (PIN) ===== */
+async function startEdit(l){
+  if(!online()){notify('You need signal to edit a flight.');return;}
+  var pin=await requirePin('Edit flight #'+l.no,l.dateDisp+' · '+l.time+' · '+l.reg+'\nEnter your PIN to edit it.');
+  if(!pin) return;
+  editPin=pin; editLog=l; mode='edit'; mKind=null; count=2; editing=false;
+  data={B:l.date,C:l.time,D:l.type,E:l.reg,F:l.pilot,G:l.remarks};
+  'HIJKLMNOP'.split('').forEach(function(c,i){if(l.hrs[i]!==null&&l.hrs[i]!==undefined)data[c]=String(l.hrs[i]);});
+  buildSteps(); idx=steps.length-1; screen='flow'; setNav(false); renderStep();
+}
+async function saveEdit(){
+  if(!online()){notify('You need signal to save changes.');return;}
+  var f={}; FIELDS.forEach(function(x){f[x.col]=data[x.col]||'';});
+  var w=saveChecks([f],editLog);
+  if(w.length&&!await sheetAsk({icon:'⚠️',warn:true,title:'Check before saving',msg:w.map(function(x){return '• '+x;}).join('\n'),ok:'Save anyway',cancel:'Go back'})) return;
+  var no=editLog.no;
+  server('updateFlight',[editPin,editLog.page,editLog.i,editLog.fp,f,{savePilot:!!(data.Fsave&&isManualPilot(data.F))}],function(a){
+    editPin=null; editLog=null; mode='log'; APP=a; lsSet(AK,a); toast('Flight #'+no+' updated'); showTab('logs');
+  },'Saving changes…');
+}
+async function removeLog(l){
+  if(!online()){notify('You need signal to remove a flight.');return;}
+  var pin=await requirePin('Remove flight #'+l.no+'?',l.dateDisp+' · '+l.time+' · '+l.reg+'\nFlights below it on page '+l.page+' move up one row. Enter your PIN to remove it.');
+  if(!pin) return;
+  server('removeFlights',[pin,[{page:l.page,i:l.i,fp:l.fp}],{}],function(a){setApp(a);toast('Flight #'+l.no+' removed');},'Removing…');
+}
+
+/* ===== SETTINGS ===== */
+function renderSettings(){
+  var ns=nextSlot(), n=APP.next, q=qLoad(), qf=qFlights(), c=APP.cycle;
+  var h='<div class="top"><h1>Settings</h1><div class="sub">Pages, uploads, PIN, print cycle and names</div></div><div class="pad">'+banners();
+
+  h+='<div class="card"><h3>Upload</h3><div style="font-size:15px;margin-bottom:8px">'+
+    '<span class="netin">'+netSvg(online())+'</span> '+(online()?'Online. ':'No signal. ')+(q.length?(qf.length?plural(qf.length,'flight'):plural(q.length,'change'))+' waiting to upload.':'Everything is uploaded ✓')+'</div>'+
+    (qErr?'<div class="k" style="margin-bottom:8px">Last try: '+esc(qErr)+'</div>':'');
+  q.forEach(function(op){
+    if(op.op!=='save') return;
+    op.flights.forEach(function(f,j){
+      h+='<div class="row"><div><span class="v" style="font-size:15px">⏳ '+esc(fmtDate(f.B)||'No date')+' '+esc(f.C||'')+'</span><div class="k">'+[f.D,f.E,f.F].filter(Boolean).map(esc).join(' · ')+'</div></div>'+
+        (j===0?'<button class="edit danger" onclick="discardOp(\''+op.id+'\')">Discard</button>':'')+'</div>';
+    });
+  });
+  if(q.length) h+='<button class="btn primary" style="width:100%;margin-top:8px" onclick="uploadNow()">Upload now</button>';
+  h+='</div>';
+
+  h+='<div class="card"><h3>Pages</h3><div class="row"><div><div class="k">Next flight goes on</div><span class="v">Page '+ns.s.page+', row '+(ns.s.index+1)+(ns.nf?' (new page)':'')+'</span></div></div>';
+  if(ns.nf) h+='<button class="btn" style="width:100%;margin-top:8px" onclick="newPageTool()">Cancel new page</button>';
+  else if(n.cont.index===0) h+='<div class="k" style="margin-top:8px">The next flight already starts at the top of a page.</div>';
+  else h+='<button class="btn primary" style="width:100%;margin-top:8px" onclick="newPageTool()">📄 Start a new page</button>';
+  h+='</div>';
+
+  h+='<div class="card"><h3>Flight types</h3>';
+  kinds().forEach(function(k){
+    h+='<div class="row"><div><span class="v" style="font-size:16px">'+(k.icon?iconHtml(k.icon)+' ':'')+esc(k.name)+'</span><div class="k">'+
+      (FIELDS.length-countMode(k,'blank'))+' of '+FIELDS.length+' columns selected</div></div>'+
+      '<button class="edit" data-kind="'+esc(k.id)+'" onclick="editKind(this.getAttribute(\'data-kind\'))">Change</button></div>';
+  });
+  h+='<button class="btn" style="width:100%;margin-top:10px" onclick="editKind(null)">＋ Add a flight type</button>'+
+    '<div class="k" style="margin-top:8px">Each type is a button on Home. “Log multiple flights” lets you pick one of these types. Changes need your PIN.</div></div>';
+
+  var pf=prefs(), rm=APP.remind||{email:'',on:false};
+  h+='<div class="card"><h3>PIN and lock</h3><div style="font-size:15px;margin-bottom:10px">'+(APP.hasPin?'Your PIN is set.':'No PIN yet.')+
+    ' The PIN is needed to edit, undo or remove flights, to start a new page, to change flight types and settings, and to unlock the app.</div>'+
+    '<button class="btn" style="width:100%" onclick="changePin()">'+(APP.hasPin?'Change PIN':'Create PIN')+'</button>'+
+    '<div class="lbl2">Lock the app after</div><div class="chips">'+[[0,'Never'],[5,'5 min'],[15,'15 min'],[30,'30 min'],[60,'1 hour']].map(function(x){
+      return '<button class="chip'+(+pf.lock===x[0]?' sel':'')+'" onclick="setLock('+x[0]+')">'+x[1]+'</button>';}).join('')+'</div>'+
+    '<div class="k" style="margin-top:8px">When nobody touches the app for this long, it asks for your PIN. Works without signal.</div>'+
+    '<div class="k" style="margin-top:10px">Forgot your PIN? Open the Apps Script editor, choose <b>resetPin</b> and tap Run. Then create a new PIN here.</div></div>';
+
+  h+='<div class="card"><h3>60-day print</h3><div style="font-size:15px;margin-bottom:10px">'+
+    (c?'Cycle start date: <b>'+fmtDate(c.start)+'</b>':'Not set yet.')+'</div>'+
+    '<button class="btn" style="width:100%" onclick="editCycle()">📅 '+(c?'Change start date':'Set start date')+'</button>'+
+    '<div class="lbl2">Email reminders</div>'+
+    '<div style="font-size:15px;margin-bottom:6px">'+(rm.on?'✔ On · emails go to <b>'+esc(rm.email)+'</b>':'Off')+'</div>'+
+    '<input class="vin" id="remail" type="email" inputmode="email" autocomplete="email" autocapitalize="off" placeholder="name@example.com" value="'+esc(rm.email)+'">'+
+    '<div class="chips" style="margin-top:4px"><button class="chip'+(rm.on?' sel':'')+'" id="ron" onclick="remChoice(true)">On</button><button class="chip'+(rm.on?'':' sel')+'" id="roff" onclick="remChoice(false)">Off</button></div>'+
+    '<div style="display:flex;gap:10px;margin-top:12px"><button class="btn primary" onclick="saveReminders()">Save 🔒</button><button class="btn" onclick="testReminder()">Send a test</button></div>'+
+    '<div class="k" style="margin-top:8px">Emails 7, 3 and 1 day before a print is due, on the day, then every 3 days until you mark it printed. Sent at about 07:00.'+(c?'':' Set the start date first.')+'</div></div>';
+
+  h+='<div class="card"><h3>Look</h3><div class="lbl2" style="margin-top:0">Theme</div><div class="chips" style="margin-top:4px">'+
+    [['auto','Auto (phone)'],['light','Light'],['dark','Dark']].map(function(x){return '<button class="chip'+(pf.theme===x[0]?' sel':'')+'" onclick="setPref(\'theme\',\''+x[0]+'\');rerender()">'+x[1]+'</button>';}).join('')+'</div>'+
+    '<div class="lbl2">Colour</div><div class="swrow">'+Object.keys(ACCENTS).map(function(k){
+      return '<button class="sw'+(pf.accent===k?' sel':'')+'" aria-label="'+k+'" style="background:'+ACCENTS[k][0]+'" onclick="setPref(\'accent\',\''+k+'\');rerender()"></button>';}).join('')+'</div>'+
+    '<div class="k" style="margin-top:10px">Kept on this phone. Aircraft types always keep their own colours.</div></div>';
+
+  h+='<div class="card"><h3>Pilot in Command list</h3>';
+  (APP.pilots||[]).forEach(function(p){
+    h+='<div class="row"><span class="v" style="font-size:16px">'+esc(p)+'</span>'+
+      (APP.pilotsEditable&&APP.pilots.length>1?'<button class="edit danger" data-name="'+esc(p)+'" onclick="removePilotName(this.getAttribute(\'data-name\'))">Remove</button>':'')+'</div>';
+  });
+  h+='<div class="k" style="margin-top:8px">Names you type with Manual entry are only added here when you tick “Save this name to the list for next time”. Removing a name does not change flights that already use it.</div></div>';
+
+  h+='<a class="bigbtn" href="'+esc(APP.sheetUrl||'#')+'" target="_blank" rel="noopener"><span class="ico">📗</span><span>Open sheet<small>Open the Google Sheet</small></span></a>';
+  var cf=conf()||{};
+  h+='<div class="card"><h3>Connection</h3><div style="font-size:15px;margin-bottom:10px">'+(keyBad?'🔑 The key was rejected.':'✔ Connected to your logbook')+
+    '<div class="k" style="word-break:break-all;margin-top:4px">…'+esc(String(cf.url||'').slice(-28))+' · key ••••'+esc(String(cf.key||'').slice(-4))+'</div></div>'+
+    '<button class="btn" style="width:100%" onclick="renderSetup()">Change link or key</button>'+
+    '<button class="btn danger" style="width:100%;margin-top:10px" onclick="disconnect()">Disconnect this phone</button></div>';
+  h+='<div class="card"><h3>App</h3><div style="font-size:15px">Version '+APP_VERSION+(APP.server?' · server v'+APP.server:'')+'</div>'+
+    '<button class="btn" style="width:100%;margin-top:10px" onclick="checkUpdate(true)">Check for update</button></div>';
+  h+='</div>';
+  $('#view').innerHTML=h;
+}
+var remOn=null;
+function remChoice(on){remOn=on;$('#ron').classList.toggle('sel',on);$('#roff').classList.toggle('sel',!on);}
+async function saveReminders(){
+  if(!online()){notify('You need signal for this.');return;}
+  var email=$('#remail').value.trim(), on=remOn===null?!!(APP.remind&&APP.remind.on):remOn;
+  if(on&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){notify('Enter the email address the reminders go to.');return;}
+  if(on&&!APP.cycle){notify('Set the 60-day start date first, so the app knows when prints are due.',{icon:'📅'});return;}
+  var pin=await requirePin('Reminder settings','Enter your PIN to save.'); if(!pin) return;
+  server('setReminders',[pin,email,on,location.origin+location.pathname],function(a){remOn=null;setApp(a);toast(on?'Reminders on':'Reminders off');},'Saving…');
+}
+function testReminder(){
+  if(!online()){notify('You need signal for this.');return;}
+  if(!(APP.remind&&APP.remind.email)){notify('Save an email address first.');return;}
+  server('testReminder',[],function(){notify('A test email was sent to '+APP.remind.email+'. Check your inbox (and spam).',{icon:'📧'});},'Sending…');
+}
+function setLock(m){
+  if(m&&!lsGet(PK)&&!(APP&&APP.hasPin)){notify('Create a PIN first.');return;}
+  setPref('lock',m); saveActive(true); rerender(); toast(m?'Locks after '+(m===60?'1 hour':m+' min'):'Auto-lock off');
+}
+async function disconnect(){
+  var q=qLoad().length;
+  if(!await sheetAsk({icon:'🔌',danger:true,title:'Disconnect this phone?',
+    msg:q?'There are flights on this phone that are not uploaded yet. They stay on this phone and upload after you connect again.':'The logbook stays safe in your Google Sheet. You need the link and the key to connect again.',
+    rows:[['Removed from this phone','Link, key, saved logbook copy']],ok:'Disconnect',danger:true})) return;
+  lsDel(CK); lsDel(AK); lsDel(PK); lsDel(LK); APP=null; keyBad='';
+  renderSetup();
+}
+function valEditor(f,v){
+  v=(v==null)?'':String(v);
+  if(f.col==='D'){
+    var opts=(APP.types||[]).slice(); if(v&&opts.indexOf(v)<0) opts.unshift(v);
+    return '<select class="vin" data-v="D"><option value="">Choose…</option>'+opts.map(function(o){return '<option'+(o===v?' selected':'')+'>'+esc(o)+'</option>';}).join('')+'</select>';
+  }
+  if(f.col==='F'){
+    return '<input class="vin" data-v="F" type="text" list="pilotlist" autocapitalize="characters" autocomplete="off" value="'+esc(v)+'">'+
+      '<datalist id="pilotlist">'+(APP.pilots||[]).map(function(p){return '<option value="'+esc(p)+'">';}).join('')+'</datalist>';
+  }
+  if(f.type==='hours'){
+    return '<div style="display:flex;gap:8px;align-items:center"><input class="vin" data-v="'+f.col+'" type="text" inputmode="decimal" autocomplete="off" value="'+esc(v)+'" style="flex:1"><button class="chip" data-q="'+f.col+'" style="margin-bottom:8px">0.33</button></div>';
+  }
+  return '<input class="vin'+(f.type==='caps'?' caps':'')+'" data-v="'+f.col+'" type="text" autocomplete="off"'+(f.type==='caps'?' autocapitalize="characters"':'')+' value="'+esc(v)+'">';
+}
+async function editKind(id){
+  var src=id?kindBy(id):null;
+  if(id&&!src) return;
+  var pin=await requirePin(src?'Change: '+src.name:'Add a flight type','Enter your PIN to continue.');
+  if(!pin) return;
+  var isNew=!src;
+  var k=src?{id:src.id,name:src.name,icon:src.icon||'🛫',set:Object.assign({},src.set||{})}:{id:'k'+uid(),name:'',icon:'#quad',set:{}};
+  var modes={}; FIELDS.forEach(function(f){modes[f.col]=src?colMode(src,f.col):'ask';});
+  var def=DEFAULT_KINDS.filter(function(d){return d.id===k.id;})[0];
+  screen='flow'; setNav(false); window.scrollTo(0,0);
+  function draw(){
+    var y=window.scrollY, sel=FIELDS.filter(function(f){return modes[f.col]!=='blank';}).length, grp=null;
+    var h='<div class="top"><h1>'+(isNew?'New flight type':'Edit flight type')+'</h1><div class="sub">Ask = asked step by step · Set value = filled in for you · Blank = left empty</div></div><div class="pad">'+
+      '<div class="card"><div class="lbl2" style="margin-top:0">Name (shown on Home)</div><input class="vin" id="kname" type="text" autocomplete="off" value="'+esc(k.name)+'">'+
+      '<div class="lbl2">Icon</div><div class="icons">'+ICONS.map(function(ic){return '<button data-ic="'+esc(ic)+'" class="'+(ic===k.icon?'sel':'')+'">'+iconHtml(ic)+'</button>';}).join('')+'</div></div>'+
+      '<div class="card"><h3>Columns</h3>';
+    FIELDS.forEach(function(f){
+      if((f.group||'')!==grp){grp=f.group||''; if(grp) h+='<div class="lbl2">'+esc(grp)+'</div>';}
+      var ms=(f.col==='B'||f.col==='C')?['ask','blank']:['ask','set','blank'];
+      h+='<div class="colrow"><span class="lbl">'+esc(f.label)+'</span><div class="seg">'+ms.map(function(m){
+        return '<button data-col="'+f.col+'" data-m="'+m+'" class="'+(modes[f.col]===m?'on ':'')+(m==='blank'?'b':(m==='set'?'s':''))+'">'+({ask:'Ask',set:'Set value',blank:'Blank'})[m]+'</button>';
+      }).join('')+'</div></div>';
+      if(modes[f.col]==='set') h+=valEditor(f,k.set[f.col]);
+    });
+    h+='<div class="k" style="margin-top:10px">'+sel+' of '+FIELDS.length+' columns selected.</div>'+
+      '<div class="chips"><button class="chip" id="kall">Ask all</button>'+(def?'<button class="chip" id="kdef">Back to default</button>':'')+'</div></div>'+
+      (!isNew&&kinds().length>1?'<button class="btn danger" id="kdel" style="width:100%">🗑 Delete this flight type</button>':'')+
+      '</div><div class="foot"><button class="btn" id="cx">Cancel</button><button class="btn primary" id="cs"'+(sel?'':' disabled')+'>Save</button></div>';
+    $('#view').innerHTML=h; window.scrollTo(0,y);
+    $('#kname').addEventListener('input',function(){k.name=this.value;});
+    [].forEach.call(document.querySelectorAll('[data-ic]'),function(b){b.onclick=function(){k.icon=b.getAttribute('data-ic');draw();};});
+    [].forEach.call(document.querySelectorAll('.seg button'),function(b){b.onclick=function(){
+      var c=b.getAttribute('data-col'), m=b.getAttribute('data-m'); modes[c]=m;
+      if(m==='set'&&(k.set[c]==null||k.set[c]==='')){var f=FIELDS.filter(function(x){return x.col===c;})[0];k.set[c]=f.type==='hours'?'0.33':'';}
+      draw();
+    };});
+    [].forEach.call(document.querySelectorAll('.vin[data-v]'),function(el){
+      var ev=function(){var c=el.getAttribute('data-v');k.set[c]=(c==='E')?el.value.toUpperCase():el.value;};
+      el.addEventListener('input',ev); el.addEventListener('change',ev);
+    });
+    [].forEach.call(document.querySelectorAll('[data-q]'),function(b){b.onclick=function(){k.set[b.getAttribute('data-q')]='0.33';draw();};});
+    $('#kall').onclick=function(){FIELDS.forEach(function(f){modes[f.col]='ask';});draw();};
+    if($('#kdef')) $('#kdef').onclick=function(){FIELDS.forEach(function(f){modes[f.col]=def.skip.indexOf(f.col)>=0?'blank':'ask';});k.name=def.name;k.icon=def.icon;draw();};
+    if($('#kdel')) $('#kdel').onclick=async function(){
+      if(!await sheetAsk({icon:'🗑',title:'Delete this flight type?',msg:'Flights you already logged are not changed.',
+        rows:[['Flight type',k.name]],ok:'Delete',danger:true})) return;
+      var list=kinds().filter(function(x){return x.id!==k.id;});
+      server('setFlightTypes',[pin,list],function(a){setApp(a);showTab('set');toast('Flight type deleted');},'Saving…');
+    };
+    $('#cx').onclick=function(){showTab('set');};
+    $('#cs').onclick=function(){
+      var name=String(k.name||'').trim();
+      if(!name){notify('Give this flight type a name.');$('#kname').focus();return;}
+      var skip=[], set={}, bad=null;
+      FIELDS.forEach(function(f){
+        if(modes[f.col]==='blank') skip.push(f.col);
+        else if(modes[f.col]==='set'){
+          var v=String(k.set[f.col]==null?'':k.set[f.col]).trim();
+          if(!v){bad=bad||titleOf(f)+': fill in a value, or choose Ask or Blank.';return;}
+          if(f.type==='hours'&&!/^\d+([.,]\d+)?$/.test(v)){bad=bad||titleOf(f)+': the value must be a number, e.g. 0.33.';return;}
+          set[f.col]=v.replace(',','.');
+        }
+      });
+      if(bad){notify(bad);return;}
+      var item={id:k.id,name:name,icon:k.icon,skip:skip,set:set};
+      var list=kinds().map(function(x){return x.id===k.id?item:x;});
+      if(isNew) list.push(item);
+      server('setFlightTypes',[pin,list],function(a){setApp(a);showTab('set');toast(name+' saved');},'Saving…');
+    };
+  }
+  draw();
+}
+async function discardOp(id){
+  var pin=await requirePin('Discard this unsent flight?','It was never uploaded, so it will be gone. Enter your PIN to discard it.');
+  if(!pin) return;
+  qSave(qLoad().filter(function(x){return x.id!==id;})); qErr=''; rerender(); toast('Discarded');
+}
+async function removePilotName(name){
+  if(!online()){notify('You need signal for this.');return;}
+  if(!await sheetAsk({icon:'👤',title:'Remove this name?',msg:'Flights that already use it are not changed.',
+    rows:[['Pilot in Command list',name]],ok:'Remove',danger:true})) return;
+  server('removePilot',[name],function(a){setApp(a);toast('Removed '+name);},'Updating the list…');
+}
+
+/* ===== PRINT TAB ===== */
+function pickPage(p){selPage=p;drawPlist();}
+function drawPlist(){
+  var all=APP.pages.filter(function(p){return p.used>0;});
+  var html='<div class="prow'+(selPage===0?' sel':'')+'" onclick="pickPage(0)"><b>All pages</b> <span class="k">('+all.length+' with logs)</span></div>';
+  APP.pages.forEach(function(p){
+    html+='<div class="prow'+(selPage===p.page?' sel':'')+'" onclick="pickPage('+p.page+')"><b>Page '+p.page+'</b> <span class="k">'+p.used+'/'+APP.perPage+' logs</span><div class="bw">'+badges(p)+'</div></div>';
+  });
+  $('#plist').innerHTML=html;
+}
+function renderPrintTab(){
+  $('#view').innerHTML=
+    '<div class="top"><h1>Print / Export</h1><div class="sub">Always landscape · same layout as your sheet</div></div>'+
+    '<div class="pad">'+banners()+'<div id="plist"></div>'+
+    '<button class="bigbtn" onclick="doPrintPdf()"><span class="ico">🖨</span><span>Print<small>Landscape PDF, opens ready to print on A4</small></span></button>'+
+    '<button class="bigbtn" onclick="doPdf()"><span class="ico">📄</span><span>Download PDF<small>One landscape PDF</small></span></button>'+
+    '<button class="bigbtn" onclick="doXlsx()"><span class="ico">📊</span><span>Download Excel<small>Whole logbook (.xlsx)</small></span></button>'+
+    '<a class="bigbtn" href="'+esc(APP.sheetUrl||'#')+'" target="_blank" rel="noopener"><span class="ico">📗</span><span>Open sheet<small>Open the Google Sheet</small></span></a>'+
+    '<div id="dl"></div></div>';
+  drawPlist();
+}
+function b64ToBytes(b64){var bin=atob(b64),a=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);return a;}
+function bytesToB64(u8){var s='';for(var i=0;i<u8.length;i+=0x8000)s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));return btoa(s);}
+function targets(){
+  return selPage>0?[selPage]:APP.pages.filter(function(p){return p.used>0;}).map(function(p){return p.page;});
+}
+async function buildPdfServer(){
+  var list=targets();
+  try{
+    busy(true,'Preparing PDF…');
+    if(list.length===1){
+      var r=await call('exportPdfPage',[list[0]]);
+      return {name:r.name,blob:new Blob([b64ToBytes(r.data)],{type:'application/pdf'})};
+    }
+    var z=await call('exportPdfZip',[]);
+    return {name:z.name,blob:new Blob([b64ToBytes(z.data)],{type:'application/zip'}),zip:true};
+  }catch(e){
+    notify(errMsg(e)); return null;
+  }finally{busy(false);}
+}
+
+/* ===== logbook PDF drawn in the app: always A4 landscape, fills the whole page ===== */
+async function makePdf(d){
+  var L=PDFLib, doc=await L.PDFDocument.create();
+  var F=await doc.embedFont(L.StandardFonts.Helvetica), FB=await doc.embedFont(L.StandardFonts.HelveticaBold);
+  var W=841.89, H=595.28, M=22, CW=W-2*M, CH=H-2*M;
+  var tw=d.widths.reduce(function(a,b){return a+b;},0), xs=[M];
+  d.widths.forEach(function(w){xs.push(xs[xs.length-1]+w/tw*CW);});
+  function clean(x){return String(x==null?'':x).replace(/\s*\n\s*/g,' ').replace(/[^\x20-\x7E\xA0-\xFF]/g,'').trim();}
+  var blk=L.rgb(0,0,0), band=L.rgb(.937,.937,.937), head=L.rgb(.85,.85,.85), zebra=L.rgb(.93,.93,.93), wht=L.rgb(1,1,1);
+  var FIX=[26,20,4,30,8,20,24,8,8,20,20], ROW=(CH-FIX.reduce(function(a,b){return a+b;},0))/20;
+  d.pages.forEach(function(p){
+    var pg=doc.addPage([W,H]), v=p.values;
+    function g(r,c){return clean(v[r-1]&&v[r-1][c-1]);}
+    function cell(top,h,c1,c2,txt,o){
+      o=o||{};
+      var x=xs[c1-1], w=xs[c2]-xs[c1-1], y=H-top-h;
+      if(o.fill||o.bw){
+        var ro={x:x,y:y,width:w,height:h};
+        if(o.fill) ro.color=o.fill;
+        if(o.bw){ro.borderColor=blk;ro.borderWidth=o.bw;}
+        pg.drawRectangle(ro);
+      }
+      if(!txt) return;
+      var f=o.bold?FB:F, sz=o.size||8, lines=[txt];
+      if(f.widthOfTextAtSize(txt,sz)>w-4 && txt.indexOf(' ')>0){
+        var best=null,mid=txt.length/2;
+        for(var i=0;i<txt.length;i++) if(txt.charAt(i)===' '&&(best===null||Math.abs(i-mid)<Math.abs(best-mid))) best=i;
+        lines=[txt.slice(0,best),txt.slice(best+1)];
+      }
+      var wide=function(){return Math.max.apply(null,lines.map(function(t){return f.widthOfTextAtSize(t,sz);}));};
+      while(sz>4&&wide()>w-4) sz-=.25;
+      var lh=sz*1.15, y0=y+h/2+(lines.length*lh)/2-sz*0.95;
+      lines.forEach(function(t,i){
+        pg.drawText(t,{x:x+(w-f.widthOfTextAtSize(t,sz))/2,y:y0-i*lh,size:sz,font:f,color:blk});
+      });
+    }
+    var t=M;
+    cell(t,FIX[0],1,16,'',{fill:band}); cell(t,FIX[0],1,16,g(1,1),{bold:1,size:14}); t+=FIX[0];
+    cell(t,FIX[1],1,16,'',{fill:band});
+    cell(t,FIX[1],1,2,g(2,1),{size:8.5}); cell(t,FIX[1],4,6,g(2,4),{bold:1,size:8.5,fill:wht});
+    cell(t,FIX[1],9,10,g(2,9),{size:8.5}); cell(t,FIX[1],12,13,g(2,12),{bold:1,size:8.5,fill:wht}); t+=FIX[1];
+    cell(t,FIX[2],1,16,'',{fill:band}); t+=FIX[2];
+    cell(t,FIX[3],1,16,'',{fill:band});
+    cell(t,FIX[3],1,3,g(4,1),{bold:1,size:8.5}); cell(t,FIX[3],4,6,'',{fill:wht,bw:1});
+    if(p.note) cell(t,FIX[3],8,16,clean(p.note),{bold:1,size:8.5});
+    t+=FIX[3];
+    t+=FIX[4];
+    var hb={fill:head,bw:1,bold:1,size:7.5}, h1=FIX[5], h2=FIX[6];
+    for(var c=1;c<=7;c++) cell(t,h1+h2,c,c,g(6,c),hb);
+    cell(t,h1,8,9,g(6,8),hb); cell(t,h1,10,12,g(6,10),hb); cell(t,h1,13,14,g(6,13),hb); cell(t,h1,15,16,g(6,15),hb);
+    for(c=8;c<=16;c++) cell(t+h1,h2,c,c,g(7,c),hb);
+    t+=h1+h2+FIX[7];
+    for(var r=9;r<=28;r++){
+      for(c=1;c<=16;c++) cell(t,ROW,c,c,g(r,c),{bw:.6,fill:(r%2===0)?zebra:wht,size:8});
+      t+=ROW;
+    }
+    t+=FIX[8];
+    cell(t,FIX[9],1,7,g(30,1),{bw:1,bold:1,size:8}); for(c=8;c<=16;c++) cell(t,FIX[9],c,c,g(30,c),{bw:1,bold:1,size:8}); t+=FIX[9];
+    cell(t,FIX[10],1,7,g(31,1),{bw:1,bold:1,size:8}); cell(t,FIX[10],8,16,g(31,8),{bw:1,bold:1,size:8});
+  });
+  return await doc.save();
+}
+async function buildPdf(){
+  var list=targets();
+  if(!list.length){notify('There are no logs to export.');return null;}
+  if(!online()){notify('You need signal for this.');return null;}
+  if(typeof PDFLib!=='undefined'){
+    try{
+      busy(true,'Preparing PDF…');
+      var d=await call('getPrintData',[selPage]);
+      var bytes=await makePdf(d);
+      busy(false);
+      return {name:d.pages.length===1?'UAS-Logbook-Page-'+d.pages[0].no+'.pdf':'UAS-Logbook-All-Pages.pdf',blob:new Blob([bytes],{type:'application/pdf'})};
+    }catch(e){busy(false);}
+  }
+  return buildPdfServer();
+}
+function showResult(res,kind,primaryLabel){
+  var url=URL.createObjectURL(res.blob);
+  var h='<div class="note okn">Ready: '+esc(res.name)+'</div>';
+  h+='<a class="dl primary" href="'+url+'" target="_blank" onclick="markAfter(\'printed\')">'+primaryLabel+'</a>'+
+     '<a class="dl" href="'+url+'" download="'+esc(res.name)+'" onclick="markAfter(\'exported\')">⬇ Download instead</a>';
+  $('#dl').innerHTML=h;
+}
+function markAfter(kind){
+  call('markPages',[selPage,kind]).then(function(a){setApp(a);}).catch(function(){});
+}
+async function doPrintPdf(){var r=await buildPdf();if(r)showResult(r,'printed','🖨 Open to print');}
+function instantDownload(res){
+  var url=URL.createObjectURL(res.blob);
+  var a=document.createElement('a');
+  a.href=url; a.download=res.name; a.target='_blank'; a.rel='noopener'; a.style.display='none';
+  document.body.appendChild(a); a.click();
+  setTimeout(function(){document.body.removeChild(a);},500);
+  var fb='⬇ Downloading '+esc(res.name)+'… <a href="'+url+'" download="'+esc(res.name)+'" target="_blank" rel="noopener">Tap here if nothing downloaded</a>';
+  var d=$('#dl');
+  if(d) d.innerHTML='<div class="note okn">'+fb+'</div>';
+  else { var b=$('#dlbar'); b.innerHTML=fb; b.classList.remove('hidden'); clearTimeout(instantDownload.t); instantDownload.t=setTimeout(function(){b.classList.add('hidden');},9000); }
+  buzz([12,30,12]);
+}
+async function doPdf(){var r=await buildPdf();if(r){instantDownload(r);markAfter('exported');}}
+function doXlsx(){
+  if(!online()){notify('You need signal for this.');return;}
+  busy(true,'Preparing Excel…');
+  call('exportXlsx',[]).then(function(r){
+    busy(false);
+    instantDownload({name:r.name,blob:new Blob([b64ToBytes(r.data)],{type:r.mime})});
+    var save=selPage; selPage=0; markAfter('exported'); selPage=save;
+  }).catch(function(e){busy(false);notify(errMsg(e));});
+}
+
+
+/* ===== FIRST START: connect this phone to your Apps Script ===== */
+var URL_RE=/^https:\/\/script\.google\.com\/(a\/[^\/\s]+\/)?macros\/s\/[A-Za-z0-9_-]+\/exec$/;
+function renderSetup(reason){
+  screen='setup'; setNav(false); window.scrollTo(0,0); busy(false);
+  var c=lsGet(CK)||{};
+  $('#view').innerHTML='<div class="top"><h1>✈ U.A.S. Logbook</h1><div class="sub">Connect this phone to your logbook</div></div><div class="pad">'+
+    (reason||keyBad?'<div class="banner b-due">🔑 '+esc(reason||keyBad)+'</div>':'')+
+    '<div class="card"><div class="lbl2" style="margin-top:0">1 · Apps Script link</div>'+
+    '<input class="vin" id="su" type="url" inputmode="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" autocapitalize="off" spellcheck="false" value="'+esc(c.url||'')+'">'+
+    '<div class="k">Apps Script → Deploy → Manage deployments → copy the Web app URL. It ends in /exec.</div>'+
+    '<div class="lbl2">2 · Secret key</div>'+
+    '<input class="vin" id="sk" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" value="'+esc(c.key||'')+'">'+
+    '<label class="chk" style="margin-top:4px"><input type="checkbox" id="sshow"> Show the key</label>'+
+    '<div class="k" style="margin-top:8px">It is in the email “UAS Logbook – your secret key”. It is stored only on this phone.</div></div>'+
+    '<button class="btn primary" id="sgo" style="width:100%">Connect</button>'+
+    (conf()&&!reason&&!keyBad?'<button class="btn" id="sback" style="width:100%;margin-top:10px">Cancel</button>':'')+
+    '<div class="k" style="margin-top:14px;text-align:center">Version '+APP_VERSION+'</div></div>';
+  $('#sshow').onchange=function(){$('#sk').type=this.checked?'text':'password';};
+  if($('#sback')) $('#sback').onclick=function(){showTab('set');};
+  $('#sgo').onclick=connectPhone;
+}
+async function connectPhone(){
+  var url=$('#su').value.trim().replace(/[?#].*$/,''), key=$('#sk').value.trim();
+  if(!URL_RE.test(url)){notify('Paste the Web app URL from Apps Script (Deploy → Manage deployments). It starts with https://script.google.com/ and ends with /exec.',{icon:'🔗',title:'Check the link'});return;}
+  if(key.length<20){notify('Paste the whole secret key from the email.',{icon:'🔑',title:'Check the key'});return;}
+  if(!online()){notify('You need signal to connect.');return;}
+  var c={url:url,key:key}, a;
+  busy(true,'Connecting…');
+  try{ a=await apiCall(c,'getAll',[],60000); }
+  catch(e){ busy(false); notify(errMsg(e),{icon:'🔑',title:'Could not connect'}); return; }
+  busy(false);
+  var same=conf()&&conf().url===url;
+  lsSet(CK,c); keyBad=''; APP=a; lsSet(AK,a);
+  if(!same) lsDel(PK);
+  if(a.hasPin){
+    if(!lsGet(PK)) await pinPad({title:'Enter your PIN',msg:'The PIN you use in the logbook app. It lets the app lock and unlock without signal.',verify:verifyOnline});
+  }else{
+    await createPinFlow('Protect your logbook with a PIN. ');
+  }
+  saveActive(true);
+  toast('Connected ✓');
+  showTab('home'); flush().then(autoPeriods); setTimeout(checkUpdate,2000);
+}
+
+/* ===== AUTO-LOCK: asks for the PIN after a while without use (checked on this phone, works offline) ===== */
+var PK='uasPin7', ACTK='uasActive7', locked=false, lastAct=Date.now(), lastSaved=0, lockFails=0, lockWait=0;
+async function sha(s){
+  var b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));
+  return Array.prototype.map.call(new Uint8Array(b),function(x){return ('0'+x.toString(16)).slice(-2);}).join('');
+}
+async function rememberPin(pin){
+  try{ if(!(window.crypto&&crypto.subtle)) return; var salt=uid()+uid(); lsSet(PK,{s:salt,h:await sha(salt+':'+pin)}); }catch(e){}
+}
+async function pinOnPhone(pin){
+  var p=lsGet(PK); if(!p||!(window.crypto&&crypto.subtle)) return false;
+  return (await sha(p.s+':'+pin))===p.h;
+}
+function saveActive(force){
+  if(locked) return;
+  if(force) lastAct=Date.now();
+  if(force||Date.now()-lastSaved>10000){lastSaved=Date.now();try{localStorage.setItem(ACTK,String(lastAct));}catch(e){}}
+}
+function persistAct(){if(locked)return;lastSaved=Date.now();try{localStorage.setItem(ACTK,String(lastAct));}catch(e){}}
+function idleMs(){var s=0;try{s=+localStorage.getItem(ACTK)||0;}catch(e){}return Date.now()-Math.max(lastAct,s);}
+['pointerdown','keydown'].forEach(function(ev){document.addEventListener(ev,function(){if(!locked){lastAct=Date.now();saveActive();}},true);});
+function lockCheck(cold){
+  var m=+prefs().lock||0;
+  if(!m||locked||!conf()||screen==='setup') return;
+  if(!lsGet(PK)&&!(online()&&APP&&APP.hasPin)) return;   // never lock you out when the PIN cannot be checked
+  var idle=cold?(function(){var s=0;try{s=+localStorage.getItem(ACTK)||0;}catch(e){}return s?Date.now()-s:Infinity;})():idleMs();
+  if(idle>m*60000) showLock();
+}
+async function showLock(){
+  locked=true;
+  await pinPad({title:'Logbook locked',msg:'Enter your PIN',lock:true,verify:function(p){
+    if(Date.now()<lockWait) return Promise.reject(new Error('Too many wrong PINs. Wait '+Math.ceil((lockWait-Date.now())/1000)+' s.'));
+    return pinOnPhone(p).then(function(ok){
+      if(ok) return;
+      if(online()&&APP&&APP.hasPin) return verifyOnline(p);
+      throw new Error(lsGet(PK)?'Wrong PIN.':'Connect to signal to unlock.');
+    }).then(function(){lockFails=0;},function(e){
+      if(++lockFails>=5){lockFails=0;lockWait=Date.now()+60000;}
+      throw e;
+    });
+  }});
+  locked=false; saveActive(true);
+}
+
+/* ===== OFFLINE APP (service worker) + UPDATES ===== */
+var CACHE_NAME='uas-app';
+function regSW(){
+  if(!('serviceWorker' in navigator)) return;
+  if(location.protocol!=='https:'&&location.hostname!=='localhost') return;
+  navigator.serviceWorker.register('sw.js').catch(function(){});
+}
+function updBar(html,bad){
+  var b=$('#updbar'); b.innerHTML=html; b.classList.toggle('bad',!!bad); b.classList.remove('hidden');
+}
+async function checkUpdate(manual){
+  if(!online()){if(manual)notify('You need signal to check for updates.');return;}
+  try{
+    var r=await fetch('index.html?check='+Date.now(),{cache:'no-store'});
+    if(!r.ok) throw new Error('GitHub answered '+r.status);
+    var t=await r.text(), m=t.match(/\bAPP_VERSION\s*=\s*'(\d[^']*)'/);
+    if(!m) throw new Error('index.html on GitHub has no version number');
+    if(m[1]===APP_VERSION){if(manual)toast('You have the latest version ('+APP_VERSION+')');return;}
+    if(t.indexOf('END OF PIECE 2 of 2')<0||t.indexOf('</html>')<0){
+      updBar('⚠ index.html on GitHub is incomplete. Paste both pieces again.<button onclick="this.parentNode.classList.add(\'hidden\')">OK</button>',true);
+      return;
+    }
+    if(window.caches&&navigator.serviceWorker&&navigator.serviceWorker.controller){
+      var c=await caches.open(CACHE_NAME);
+      await c.put('index.html',new Response(t,{headers:{'Content-Type':'text/html; charset=utf-8'}}));
+    }
+    updBar('🆕 Version '+esc(m[1])+' is ready<button onclick="location.reload()">Update</button>');
+  }catch(e){ if(manual) notify('Could not check for updates: '+errMsg(e)); }
+}
+
+/* ===== UNFINISHED FLIGHT (kept on this phone while you fill it in) ===== */
+var DK='uasDraft7';
+function saveDraft(){
+  if(mode==='edit'||screen!=='flow') return;
+  var filled=Object.keys(data).some(function(k){return k!=='B'&&k!=='Bok'&&data[k]!==''&&data[k]!=null;})||idx>1;
+  if(!filled) return;
+  lsSet(DK,{mode:mode,curKind:curKind,mKind:mKind,count:count,data:data,idx:idx,editing:editing,repeating:repeating,at:Date.now()});
+}
+function clearDraft(){lsDel(DK);}
+function getDraft(){var d=lsGet(DK);return d&&d.data&&Date.now()-d.at<14*86400000?d:null;}
+function draftHtml(){
+  var d=getDraft(); if(!d) return '';
+  var x=d.data, what=[x.D,x.E,x.C].filter(Boolean).map(esc).join(' · ');
+  return '<div class="draft">📝 <b>Unfinished flight</b> from '+esc(fmtAt(new Date(d.at).toISOString()))+(what?'<br>'+what:'')+
+    '<div class="dacts"><button class="dbtn primary" onclick="resumeDraft()">Continue</button><button class="dbtn" onclick="clearDraft();rerender()">Discard</button></div></div>';
+}
+function resumeDraft(){
+  var d=getDraft(); if(!d) return;
+  mode=d.mode; curKind=d.curKind; mKind=d.mKind; count=d.count||2; data=d.data||{}; repeating=!!d.repeating;
+  editing=!!d.editing; editLog=null; editPin=null;
+  buildSteps(); idx=Math.max(0,Math.min(d.idx||0,steps.length-1));
+  screen='flow'; setNav(false); renderStep();
+}
+
+/* ===== REPEAT LAST FLIGHT ===== */
+var LK='uasLast7';
+function rememberLast(){
+  var d={}; Object.keys(data).forEach(function(k){if(/^[D-P]$/.test(k))d[k]=data[k];});
+  var k=flowKind(); lsSet(LK,{kind:k?k.id:null,data:d});
+}
+function guessKind(d){
+  var ks=kinds();
+  for(var i=0;i<ks.length;i++){
+    var k=ks[i], ok=true;
+    FIELDS.forEach(function(f){var m=colMode(k,f.col);if(m==='blank'&&d[f.col])ok=false;if(m==='set'&&String(d[f.col]||'')!==String(k.set[f.col]))ok=false;});
+    if(ok) return k.id;
+  }
+  return ks[0].id;
+}
+function lastFlight(){
+  var l=lsGet(LK); if(l&&l.data&&(l.data.D||l.data.E)) return l;
+  var logs=APP&&APP.logs||[]; if(!logs.length) return null;
+  var x=logs[logs.length-1], d={D:x.type,E:x.reg,F:x.pilot,G:x.remarks};
+  'HIJKLMNOP'.split('').forEach(function(c,i){if(x.hrs[i]!==null&&x.hrs[i]!==undefined)d[c]=String(x.hrs[i]);});
+  return {kind:guessKind(d),data:d};
+}
+function repeatBtn(){
+  var l=lastFlight(); if(!l) return '';
+  var d=l.data, what=[d.D,d.E,d.F].filter(Boolean).map(esc).join(' · ');
+  return '<button class="bigbtn" onclick="repeatLast()"><span class="ico">🔂</span><span>Repeat last flight<small>'+(what||'Same details')+' · just set the time</small></span></button>';
+}
+function repeatLast(){
+  var l=lastFlight(); if(!l) return;
+  mode='log'; curKind=kindBy(l.kind)?l.kind:kinds()[0].id; mKind=null; count=2; editLog=null; editPin=null; repeating=true;
+  data=Object.assign({},l.data,{B:today()});
+  buildSteps(); screen='flow'; setNav(false);
+  var ci=-1; steps.forEach(function(s,i){if(s.col==='C'&&ci<0)ci=i;});
+  if(ci>=0){editing=true;idx=ci;}else{editing=false;idx=steps.length-1;}
+  renderStep();
+}
+
+/* ===== MOST-USED VALUES (one-tap chips, lists sorted by use) ===== */
+function freq(col){
+  var key={D:'type',E:'reg',F:'pilot',G:'remarks'}[col], cnt={}, order=[], logs=APP&&APP.logs||[];
+  function add(v,w){v=String(v||'').trim();if(!v)return;if(!(v in cnt)){cnt[v]=0;order.push(v);}cnt[v]+=w;}
+  logs.forEach(function(l,i){add(l[key],1+i/((logs.length||1)*3));});   // newer flights count a little more
+  qFlights().forEach(function(x){add(x.f[col],1.4);});
+  return order.sort(function(a,b){return cnt[b]-cnt[a];});
+}
+function byUse(list,col){
+  var f=freq(col);
+  return list.slice().sort(function(a,b){
+    var ia=f.indexOf(a), ib=f.indexOf(b);
+    ia=ia<0?1e6+list.indexOf(a):ia; ib=ib<0?1e6+list.indexOf(b):ib;
+    return ia-ib;
+  });
+}
+function freqChips(col,n){
+  var f=freq(col).slice(0,n); if(!f.length) return '';
+  return '<div class="chips fchips" id="fchips"><div class="k">Most used · tap to fill in</div>'+f.map(function(v){
+    return '<button class="chip" data-fv="'+esc(v)+'">'+esc(v.length>42?v.slice(0,40)+'…':v)+'</button>';}).join('')+'</div>';
+}
+
+/* ===== CHECKS BEFORE SAVING ===== */
+function minsOf(t){var m=/^(\d\d):(\d\d)$/.exec(t||'');return m?+m[1]*60+ +m[2]:-1;}
+function saveChecks(fl,self){
+  var w=[], t=today(), tmr=addDaysC(t,1), now=nowStr(), seen={};
+  fl.forEach(function(f,n){
+    var lab=fl.length>1?'Flight '+(n+1)+': ':'', reg=String(f.E||'').trim().toUpperCase();
+    if(f.B&&f.B>tmr) w.push(lab+'the date '+fmtDate(f.B)+' is in the future.');
+    else if(f.B===t&&f.C&&minsOf(f.C)>minsOf(now)+30) w.push(lab+'the time '+f.C+' is later than now ('+now+').');
+    'HIJKLMNOP'.split('').forEach(function(c,i){
+      var v=parseFloat(String(f[c]||'').replace(',','.'));
+      if(v>8) w.push(lab+HRS_LABELS[i]+' is '+v+' hours (more than 8).');
+    });
+    if(f.B&&f.C){
+      var k=f.B+' '+f.C+' '+reg;
+      if(seen[k]) w.push(lab+'same date, time and registration as flight '+seen[k]+'.'); else seen[k]=n+1;
+      var dup=(APP.logs||[]).filter(function(l){return !(self&&l.page===self.page&&l.i===self.i)&&l.date===f.B&&l.time===f.C&&String(l.reg).toUpperCase()===reg;})[0];
+      if(dup) w.push(lab+'flight #'+dup.no+' already has this date, time and registration.');
+      else if(!self&&qFlights().some(function(x){return x.f.B===f.B&&x.f.C===f.C&&String(x.f.E||'').toUpperCase()===reg;}))
+        w.push(lab+'a flight waiting to upload has this date, time and registration.');
+    }
+  });
+  return w;
+}
+
+/* ===== END OF PIECE 2 of 2 ===== */
+window.__parts=(window.__parts||[]).concat('2');
+/* start the app only if piece 1 is complete */
+if(window.__parts.indexOf('1')>=0) boot();
+else if(window.__fail) window.__fail();
+</script>
+</body>
+</html>
