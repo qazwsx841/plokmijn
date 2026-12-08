@@ -323,7 +323,7 @@ setTimeout(window.__fail,7000);
 
 <script>
 /* ===== PIECE 1 of 2 ===== */
-var APP_VERSION='18.0';
+var APP_VERSION='18.1';
 /* ===== sheet headers, in order ===== */
 var FIELDS = [
   {col:'B', label:'Date', type:'date'},
@@ -2011,7 +2011,10 @@ async function makePdf(d){
   d.widths.forEach(function(w){xs.push(xs[xs.length-1]+w/tw*CW);});
   function clean(x){return String(x==null?'':x).replace(/\s*\n\s*/g,' ').replace(/[^\x20-\x7E\xA0-\xFF]/g,'').trim();}
   var blk=L.rgb(0,0,0), head=L.rgb(.9,.9,.9), zebra=L.rgb(.955,.955,.955), wht=L.rgb(1,1,1), grey=L.rgb(.35,.35,.35);
-  var NUMH=12, G1=20, G2=17, G3=17, TOT=24, FOOT=14, ROW=(CH-NUMH-G1-G2-G3-TOT-FOOT-4)/20;
+  var NR=(d.pages[0]&&d.pages[0].rows.length)||15;
+  var BAND=26, G1=20, G2=17, G3=17, TOT=26, FOOT=14, ROW=(CH-BAND-G1-G2-G3-TOT-FOOT-4)/NR;
+  var wp=(d.who||'').split(' \u00b7 ');
+  var pName=clean(d.name!=null?d.name:wp[0]), pLic=clean(d.licence!=null?d.licence:(wp[1]||'').replace(/^Licence\s*/,''));
   function fit(txt,w,h,f,sz0,minSz){
     var maxW=w-3, sz=sz0, lines;
     for(;;){
@@ -2045,14 +2048,11 @@ async function makePdf(d){
       });
     }
     var t=M;
-    /* column numbers of the template, (1) ... (27) */
-    for(var c=1;c<=25;c++){
-      var lab=c<=4?'('+c+')':(c===5?'(5-7)':'('+(c+2)+')');
-      var lw=F.widthOfTextAtSize(lab,6.5);
-      pg.drawText(lab,{x:xs[c-1]+(xs[c]-xs[c-1]-lw)/2,y:H-t-NUMH+3,size:6.5,font:F,color:grey});
-    }
-    t+=NUMH;
-    var top=t, hb={fill:head,bw:.9,bold:1,size:8,min:4.5};
+    /* name, licence number and place for the signature */
+    var top=t, bb={bw:.9,bold:1,size:9,align:'left',fill:wht};
+    cell(t,BAND,1,4,'Name: '+pName,bb); cell(t,BAND,5,6,'Licence No: '+pLic,bb); cell(t,BAND,7,25,'Signature:',bb);
+    t+=BAND;
+    var hb={fill:head,bw:.9,bold:1,size:8,min:4.5};
     ['Date','Type','Reg. Marks','Pilot in Command','Details of Flight and Remarks','Flight Rules'].forEach(function(x,k){cell(t,G1+G2+G3,k+1,k+1,x,hb);});
     cell(t,G1,7,8,'BVLOS Time',hb); cell(t+G1,G2+G3,7,7,'Actual',hb); cell(t+G1,G2+G3,8,8,'FSTD',hb);
     cell(t,G1,9,12,'Instructor',hb); ['MR','FW','HELI','FSTD'].forEach(function(x,k){cell(t+G1,G2+G3,9+k,9+k,x,hb);});
@@ -2063,19 +2063,17 @@ async function makePdf(d){
       ['Dual','PIC','Dual','PIC'].forEach(function(x,k){cell(t+G1+G2,G3,g[0]+k,g[0]+k,x,hb);});
     });
     t+=G1+G2+G3;
-    for(var r=0;r<20;r++){
+    for(var r=0;r<NR;r++){
       var row=p.rows[r]||[];
-      for(c=1;c<=25;c++) cell(t,ROW,c,c,row[c-1],{bw:.6,fill:(r%2===1)?zebra:wht,size:8,min:4.5,align:c===5?'left':'center'});
+      for(c=1;c<=25;c++) cell(t,ROW,c,c,row[c-1],{bw:.6,fill:(r%2===1)?zebra:wht,size:9,min:4.5,align:'center'});
       t+=ROW;
     }
     cell(t,TOT,1,4,'Total Flight Time',{bw:1,bold:1,size:9,fill:wht});
-    cell(t,TOT,5,5,'Hours',{bw:1,bold:1,size:8,align:'right',fill:wht});
-    cell(t,TOT,6,6,'',{bw:1,fill:wht});
+    cell(t,TOT,5,6,'Hours : Minutes',{bw:1,bold:1,size:8,align:'right',fill:wht});
     for(c=7;c<=25;c++) cell(t,TOT,c,c,(p.sums||[])[c-7],{bw:1,bold:1,size:8,fill:wht});
     t+=TOT;
     pg.drawRectangle({x:M,y:H-t,width:CW,height:t-top,borderColor:blk,borderWidth:1.8});
-    var fl=clean(d.who||''), fr=clean(p.note||'');
-    if(fl) pg.drawText(fl,{x:M,y:H-t-10,size:7,font:F,color:grey});
+    var fr=clean(p.note||'');
     if(fr) pg.drawText(fr,{x:M+CW-F.widthOfTextAtSize(fr,7),y:H-t-10,size:7,font:F,color:grey});
   });
   return await doc.save();
