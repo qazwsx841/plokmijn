@@ -58,10 +58,11 @@
   .grp{display:inline-block;background:var(--soft2);color:var(--hi);font-size:12px;font-weight:700;border-radius:999px;padding:4px 10px;margin-bottom:8px}
   .star{background:var(--warnbg);color:var(--warnink)}
   h2{margin:4px 0 14px;font-size:24px}
-  input[type=text],input[type=number],textarea{
-    width:100%;font-size:22px;padding:16px;border:2px solid var(--line);border-radius:14px;background:var(--field);color:var(--ink);outline:none;font-family:inherit}
+  input[type=text],input[type=number],input[type=search],input[type=email],textarea{
+    width:100%;font-size:22px;padding:16px;border:2px solid var(--line);border-radius:14px;background:var(--field);color:var(--ink);outline:none;font-family:inherit;-webkit-appearance:none;appearance:none}
   input:focus,textarea:focus{border-color:var(--brand)}
   input.caps{text-transform:uppercase;letter-spacing:1px}
+  input.caps::placeholder{text-transform:none;letter-spacing:0}
   textarea{min-height:140px;font-size:18px;resize:vertical}
   .opts{display:flex;flex-direction:column;gap:10px}
   .opt{padding:16px;border:2px solid var(--line);border-radius:14px;background:var(--card);font-size:20px;font-weight:600;text-align:left;color:var(--ink)}
@@ -106,7 +107,14 @@
   .note{background:var(--soft);color:var(--hi);border-radius:12px;padding:12px;font-size:14px;margin-bottom:12px}
   .okbox{text-align:center;padding:26px 10px}
   .okbox .big{font-size:56px}
-  input.search{font-size:17px;padding:12px 14px;margin-bottom:10px}
+  input.search{font-size:17px;padding:12px 14px 12px 42px;margin-bottom:10px;border-width:1px;border-radius:12px;background-color:var(--card);
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a94a8' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cline x1='15.5' y1='15.5' x2='21' y2='21'/%3E%3C/svg%3E");
+    background-repeat:no-repeat;background-position:13px 50%;background-size:19px 19px}
+  input.search::placeholder{color:var(--muted);opacity:1}
+  input.search:focus{border-color:var(--brand);box-shadow:0 0 0 3px var(--soft)}
+  input.search::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none;width:18px;height:18px;border-radius:50%;cursor:pointer;
+    background:var(--muted) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='%23fff' stroke-width='3' stroke-linecap='round'%3E%3Cline x1='7' y1='7' x2='17' y2='17'/%3E%3Cline x1='17' y1='7' x2='7' y2='17'/%3E%3C/svg%3E") center/12px no-repeat}
+  input:-webkit-autofill{-webkit-box-shadow:0 0 0 40px var(--field) inset;-webkit-text-fill-color:var(--ink)}
   .banner{border-radius:12px;padding:12px;font-size:14px;margin-bottom:12px;line-height:1.4}
   .b-off{background:var(--warnbg);color:var(--warnink)}
   .b-q{background:var(--soft2);color:var(--hi)}
@@ -207,6 +215,18 @@
   .seg button.on{background:var(--brand);color:#fff}
   .seg button.on.b{background:#6b7385}
   .seg button.on.s{background:var(--ok)}
+  .seg button.on.l{background:#7c3aed}
+  .lsted{background:var(--sunk);border-radius:12px;padding:10px 10px 4px;margin:2px 0 10px}
+  .lsted .lchips{display:flex;flex-wrap:wrap;gap:8px}
+  .lchip{display:inline-flex;align-items:center;gap:2px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 4px 4px 12px;font-size:15px;font-weight:600;color:var(--ink);max-width:100%}
+  .lchip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .lchip button{border:0;background:none;color:var(--muted);font-size:17px;width:30px;height:30px;border-radius:50%;flex:none}
+  .ladd{display:flex;gap:8px;align-items:center;margin-top:8px}
+  .ladd input.vin{margin:0;flex:1;font-size:16px;padding:9px 11px}
+  .ladd button{flex:none;border:0;background:var(--brand);color:#fff;border-radius:10px;padding:10px 14px;font-size:15px;font-weight:700}
+  .lsted .k{margin:6px 0 4px}
+  .lsthead{display:flex;justify-content:space-between;align-items:center;margin:14px 0 6px}
+  .lsthead .lbl2{margin:0}
   input.vin,select.vin{width:100%;font-size:17px;padding:11px 12px;border:2px solid var(--line);border-radius:12px;background:var(--field);color:var(--ink);font-family:inherit;margin:2px 0 8px}
   .icons{display:flex;flex-wrap:wrap;gap:8px}
   .icons button{font-size:24px;width:50px;height:50px;border-radius:12px;border:2px solid var(--line);background:var(--card)}
@@ -323,7 +343,7 @@ setTimeout(window.__fail,7000);
 
 <script>
 /* ===== PIECE 1 of 2 ===== */
-var APP_VERSION='19.0';
+var APP_VERSION='20.0';
 /* ===== sheet headers, in order ===== */
 var FIELDS = [
   {col:'B', label:'Date', type:'date'},
@@ -413,8 +433,12 @@ function kinds(){return (APP&&APP.kinds&&APP.kinds.length)?APP.kinds:DEFAULT_KIN
 function kindBy(id){return kinds().filter(function(k){return k.id===id;})[0]||null;}
 function colMode(k,c){
   if(k.set&&k.set[c]!=null&&String(k.set[c])!=='') return 'set';
+  if(k.lists&&Array.isArray(k.lists[c])&&k.lists[c].length) return 'list';
   return (k.skip||[]).indexOf(c)>=0?'blank':'ask';
 }
+/* a value of a pick-list step, compared the way it is saved (numbers as numbers, capitals ignored) */
+function normList(s,v){v=String(v==null?'':v).trim();if(s.base==='hours'){var n=parseFloat(v.replace(',','.'));return isNaN(n)?v:String(n);}return v.toUpperCase();}
+function inList(s,v){var n=normList(s,v);return (s.list||[]).some(function(x){return normList(s,x)===n;});}
 function countMode(k,m){return FIELDS.filter(function(f){return colMode(k,f.col)===m;}).length;}
 var HRS_LABELS = ['BVLOS · Actual','BVLOS · FSTD','Instructor · MR','Instructor · FW','Instructor · HELI','Instructor · FSTD','FSTD actual time','MR · Dual','MR · PIC','FW · Dual','FW · PIC','Heli · Dual','Heli · PIC'];
 var MN=['January','February','March','April','May','June','July','August','September','October','November','December'];
@@ -524,7 +548,7 @@ function flush(){
       while(true){
         var q=qLoad(); if(!q.length) break;
         var op=q[0], res=null;
-        if(op.op==='save') res=await call('saveFlights',[op.flights,{id:op.id,lay:3,savePilots:op.savePilots||[]}],60000);
+        if(op.op==='save') res=await call('saveFlights',[op.flights,{id:op.id,lay:3,savePilots:op.savePilots||[],addList:op.addList||[]}],60000);
         else if(op.op==='newPage') res=null;   // old offline new-page request: a new page now needs the PIN, so it is dropped
         qSave(qLoad().filter(function(x){return x.id!==op.id;}));
         RESULTS[op.id]=res; qErr='';
@@ -676,6 +700,7 @@ function banners(){
       (qErr?'<br>'+esc(qErr):'')+'<br><button class="chip" onclick="uploadNow()">Upload now</button></div>';
   }
   if(APP&&(APP.server||0)<21) h+='<div class="banner b-due">⚠️ <b>Your Code.gs is still the old version.</b> Saving is paused. Paste the new Code.gs in Apps Script, save, deploy a New version, then choose convertLayout and tap Run once.</div>';
+  if(APP&&(APP.server||0)===21) h+='<div class="banner b-q">ℹ️ <b>New Code.gs available.</b> Paste Code.gs v22 in Apps Script, deploy a New version, then run convertLayout once. You need it for the lists, reminder days and the calendar.</div>';
   if(APP&&APP.layout) h+='<div class="banner b-due">⚠️ <b>Sheet layout problem.</b> '+esc(APP.layout)+(qn?'<br>Your '+plural(qn,'flight')+' stay safe on this phone until it is fixed.':'')+'</div>';
   if(keyBad) h+='<div class="banner b-due" onclick="renderSetup()">🔑 <b>Your logbook did not accept this phone’s secret key.</b> '+esc(keyBad)+'<br><button class="chip">Enter the key</button></div>';
   var d=duePeriods().length;
@@ -713,15 +738,29 @@ function renderHome(){
       kinds().map(function(k){
         return '<button class="bigbtn" data-kind="'+esc(k.id)+'" onclick="startFlow(\'log\',this.getAttribute(\'data-kind\'))"><span class="ico">'+iconHtml(k.icon,'🛫')+'</span><span>'+esc(k.name)+'</span></button>';
       }).join('')+
-      repeatBtn()+
       '<button class="bigbtn" onclick="startFlow(\'multi\')"><span class="ico">🔁</span><span>Log multiple flights<small>Same details · same date, or a date for each</small></span></button>'+
       '<div class="tools">'+
         '<button class="tool'+(ns.nf?' on':'')+'" onclick="newPageTool()"><span>📄</span>'+(ns.nf?'New page ✓':'New page')+'</button>'+
         '<button class="tool" onclick="showTab(\'logs\');toast(\'Tap a flight to edit or remove it\')"><span>✏️</span>Edit / undo 🔒</button>'+
-        '<a class="tool" href="'+esc(APP.sheetUrl||'#')+'" target="_blank" rel="noopener"><span>📗</span>Open sheet</a>'+
+        '<a class="tool" '+sheetAttrs()+'><span>📗</span>Open sheet</a>'+
       '</div>'+
       '<div class="card"><h3>Latest logs</h3>'+recentHtml(3)+'</div>'+
     '</div>';
+}
+
+/* ===== open the logbook in the Google Sheets app (Android), or in the browser when the app is not installed ===== */
+function sheetUrl(){
+  var u=String(APP&&APP.sheetUrl||'');
+  var m=u.match(/\/spreadsheets\/d\/([A-Za-z0-9_-]+)/);
+  return m?'https://docs.google.com/spreadsheets/d/'+m[1]+'/edit':u;
+}
+function sheetAttrs(){
+  var u=sheetUrl(); if(!u) return 'href="#"';
+  if(/Android/i.test(navigator.userAgent)){
+    var it='intent://'+u.replace(/^https?:\/\//,'')+'#Intent;scheme=https;package=com.google.android.apps.docs.editors.sheets;S.browser_fallback_url='+encodeURIComponent(u)+';end';
+    return 'href="'+esc(it)+'"';
+  }
+  return 'href="'+esc(u)+'" target="_blank" rel="noopener"';
 }
 
 /* ===== start a new page (PIN) ===== */
@@ -755,7 +794,15 @@ function bar(label,val,max,text,color){
   var w=max>0?Math.round(val/max*100):0;
   return '<div class="bar"><div class="lab"><span>'+esc(label)+'</span><b>'+esc(text)+'</b></div><div class="trk"><i style="width:'+w+'%'+(color?';background:'+color:'')+'"></i></div></div>';
 }
-function fmtHM(m){return Math.floor(m/60)+' h '+pad2(m%60);}
+function fmtHM(m){return fmtMin(m);}
+/* minutes in each hours column (each flight rounded to whole minutes, like the TOTAL FLIGHT TIME on the sheet) */
+function colMins(){
+  var out=HRS_COLS.split('').map(function(){return 0;});
+  function add(i,x){if(x===null||x===undefined||x==='')return;var v=parseFloat(String(x).replace(',','.'));if(!isNaN(v))out[i]+=Math.round(v*60);}
+  (APP.logs||[]).forEach(function(l){(l.hrs||[]).forEach(function(x,i){add(i,x);});});
+  qFlights().forEach(function(q){HRS_COLS.split('').forEach(function(c,i){add(i,q.f[c]);});});
+  return out;
+}
 /* aircraft type colours (MR, FW, VTOL, SR …) */
 var TYPE_COL={MR:'#2563eb',FW:'#ea580c',VTOL:'#7c3aed',SR:'#059669'}, PAL=['#0891b2','#db2777','#65a30d','#ca8a04','#4f46e5','#dc2626'];
 function typeColor(t){
@@ -829,8 +876,8 @@ function totalsCard(){
 }
 function renderDash(){
   var d=APP.dash;
-  var maxCol=Math.max.apply(null,d.col.concat([0]));
-  var colBars=d.col.map(function(v,i){return v>0?bar(HRS_LABELS[i],v,maxCol,(Math.round(v*100)/100)+' h'):'';}).join('')||'<div style="color:var(--muted)">No hours logged yet.</div>';
+  var cm=colMins(), maxCol=Math.max.apply(null,cm.concat([0]));
+  var colBars=cm.map(function(v,i){return v>0?bar(HRS_LABELS[i],v,maxCol,fmtMin(v)):'';}).join('')||'<div style="color:var(--muted)">No hours logged yet.</div>';
   var maxM=Math.max.apply(null,d.months.map(function(x){return x.flights;}).concat([0]));
   var months=d.months.map(function(m){
     var h=maxM>0?Math.round(m.flights/maxM*84):0;
@@ -1369,7 +1416,12 @@ function flowKind(){
 }
 function flowMode(k,c){return (mode==='multi'&&c==='C')?'blank':colMode(k,c);}   // several flights at once: no time (each flight has its own)
 function fieldsBy(m){var k=flowKind();if(!k)return m==='ask'?FIELDS:[];return FIELDS.filter(function(f){return flowMode(k,f.col)===m;});}
-function activeFields(){return fieldsBy('ask');}
+function activeFields(){
+  var k=flowKind(); if(!k) return FIELDS;
+  return FIELDS.filter(function(f){var m=flowMode(k,f.col);return m==='ask'||m==='list';}).map(function(f){
+    return flowMode(k,f.col)==='list'?Object.assign({},f,{type:'list',base:f.type,list:k.lists[f.col].slice()}):f;
+  });
+}
 function flowTitle(){
   if(mode==='edit') return 'Edit flight #'+editLog.no;
   if(mode==='multi') return 'Log multiple flights'+(mKind?' · '+flowKind().name:'');
@@ -1400,6 +1452,7 @@ function valid(s,v){
   if(s.type==='count'){var n=parseInt(v,10);return n>=2&&n<=100;}
   if(s.type==='hours'){return /^\d+(\.\d+)?$/.test(normHours(v));}
   if(s.type==='time'){return TIME_RE.test(v);}
+  if(s.type==='list'&&s.base==='hours'){return /^\d+(\.\d+)?$/.test(normHours(v));}
   return String(v).trim()!=='';
 }
 
@@ -1430,6 +1483,16 @@ function renderStep(){
     (canMan?'<div id="manwrapP" class="'+(isManP?'':'hidden')+'" style="margin-top:12px">'+
       '<input id="manP" type="text" autocomplete="off" autocapitalize="characters" value="'+(isManP?esc(val):'')+'">'+
       '<label class="chk"><input type="checkbox" id="savep"'+(data.Fsave?' checked':'')+'> Save this name to the list for next time</label></div>':'')+
+    '<input id="inp" type="hidden" value="'+esc(val)+'">';
+  }else if(s.type==='list'){
+    var isOther=val!==''&&!inList(s,val), cv=normList(s,val);
+    input='<div class="opts" id="opts">'+s.list.map(function(o){
+      return '<button class="opt'+(val!==''&&normList(s,o)===cv?' sel':'')+'" data-v="'+esc(o)+'">'+esc(o)+'</button>';
+    }).join('')+'<button class="opt'+(isOther?' sel':'')+'" data-v="__other">✏️ Something else</button></div>'+
+    '<div id="otherwrap" class="'+(isOther?'':'hidden')+'" style="margin-top:12px">'+
+      (s.base==='area'?'<textarea id="otherv">'+(isOther?esc(val):'')+'</textarea>':
+        '<input id="otherv" type="text" autocomplete="off"'+(s.base==='hours'?' inputmode="decimal"':'')+(s.base==='caps'?' class="caps" autocapitalize="characters"':'')+' value="'+(isOther?esc(val):'')+'">')+
+      '<label class="chk"><input type="checkbox" id="addl"'+(data['add_'+s.col]?' checked':'')+'> Add it to this list for next time</label></div>'+
     '<input id="inp" type="hidden" value="'+esc(val)+'">';
   }else if(s.type==='choice'){
     input='<div class="opts" id="opts">'+s.choices.map(function(o){
@@ -1503,6 +1566,21 @@ function renderStep(){
       refresh();
     });
   }
+  if(s.type==='list'){
+    var ov=$('#otherv');
+    $('#opts').addEventListener('click',function(e){
+      var b=e.target.closest('.opt'); if(!b)return;
+      [].forEach.call(document.querySelectorAll('#opts .opt'),function(x){x.classList.toggle('sel',x===b);});
+      if(b.getAttribute('data-v')==='__other'){$('#otherwrap').classList.remove('hidden');inp.value=ov.value;ov.focus();}
+      else{$('#otherwrap').classList.add('hidden');inp.value=b.getAttribute('data-v');}
+      refresh();
+    });
+    ov.addEventListener('input',function(){
+      if(s.base==='caps'){var p=ov.selectionStart;ov.value=ov.value.toUpperCase();try{ov.setSelectionRange(p,p);}catch(e){}}
+      inp.value=ov.value;refresh();
+    });
+    $('#addl').addEventListener('change',function(){data['add_'+s.col]=this.checked;});
+  }
   if($('#manP')){
     $('#manP').addEventListener('input',function(){inp.value=this.value;refresh();});
     $('#savep').addEventListener('change',function(){data.Fsave=this.checked;});
@@ -1574,7 +1652,8 @@ function commit(s,v){
     mKind=kindBy(v)?v:kinds()[0].id;
     fieldsBy('blank').concat(fieldsBy('set')).forEach(function(f){delete data[f.col];});
     buildSteps();
-  }else if(s.type==='hours') data[k]=normHours(v);
+  }else if(s.type==='hours'||(s.type==='list'&&s.base==='hours')) data[k]=normHours(v);
+  else if(s.type==='list'&&s.base==='caps') data[k]=String(v).trim().toUpperCase();
   else if(s.type==='caps') data[k]=String(v).trim().toUpperCase();
   else data[k]=String(v).trim();
 }
@@ -1593,7 +1672,8 @@ function showVal(f,v){
   if(v===''||v==null) return '<span class="v empty">— empty —</span>';
   var extra='';
   if(f.col==='B') v=fmtDate(v);
-  if(f.col==='F'&&isManualPilot(v)) extra='<div class="k">'+(data.Fsave?'Typed in · will be added to the list':'Typed in · not added to the list')+'</div>';
+  if(f.type==='list'&&!inList(f,v)) extra='<div class="k">'+(data['add_'+f.col]?'Typed in · will be added to the list':'Typed in · not added to the list')+'</div>';
+  if(f.col==='F'&&f.type!=='list'&&isManualPilot(v)) extra='<div class="k">'+(data.Fsave?'Typed in · will be added to the list':'Typed in · not added to the list')+'</div>';
   return '<span class="v">'+esc(v)+'</span>'+extra;
 }
 function logKey(date){return date||'';}
@@ -1660,7 +1740,7 @@ function buildFlights(){
   var k=flowKind(), base={};
   FIELDS.forEach(function(f){
     var m=k?flowMode(k,f.col):'ask';
-    base[f.col]= m==='ask' ? (data[f.col]||'') : (m==='set' ? String(k.set[f.col]) : '');
+    base[f.col]= (m==='ask'||m==='list') ? (data[f.col]||'') : (m==='set' ? String(k.set[f.col]) : '');
   });
   var arr=[base];
   if(mode==='multi'){
@@ -1683,7 +1763,12 @@ async function save(){
       if(!ok) return;
     }
   }
-  var op=enqueue({op:'save',flights:buildFlights(),savePilots:(data.Fsave&&isManualPilot(data.F))?[data.F]:[]});
+  var fk=flowKind(), adds=[];
+  if(fk) activeFields().forEach(function(f){
+    if(f.type==='list'&&data['add_'+f.col]&&data[f.col]&&!inList(f,data[f.col])) adds.push({kind:fk.id,col:f.col,v:data[f.col]});
+  });
+  var pilotAsk=activeFields().some(function(f){return f.col==='F'&&f.type!=='list';});
+  var op=enqueue({op:'save',flights:buildFlights(),savePilots:(pilotAsk&&data.Fsave&&isManualPilot(data.F))?[data.F]:[],addList:adds});
   rememberLast(); clearDraft();
   if(!online()){showSaved(null,op);return;}
   busy(true,'Saving…');
@@ -1807,12 +1892,7 @@ function renderSettings(){
     '<button class="btn" style="width:100%" onclick="editCycle()">📅 '+(c?'Change start date':'Set start date')+'</button>'+
     '<div style="font-size:15px;margin:14px 0 8px">Print every <b>'+cyDays()+' days</b></div>'+
     '<button class="btn" style="width:100%" onclick="editCycleDays()">🗓 Change print interval 🔒</button>'+
-    '<div class="lbl2">Email reminders</div>'+
-    '<div style="font-size:15px;margin-bottom:6px">'+(rm.on?'✔ On · emails go to <b>'+esc(rm.email)+'</b>':'Off')+'</div>'+
-    '<input class="vin" id="remail" type="email" inputmode="email" autocomplete="email" autocapitalize="off" placeholder="name@example.com" value="'+esc(rm.email)+'">'+
-    '<div class="chips" style="margin-top:4px"><button class="chip'+(rm.on?' sel':'')+'" id="ron" onclick="remChoice(true)">On</button><button class="chip'+(rm.on?'':' sel')+'" id="roff" onclick="remChoice(false)">Off</button></div>'+
-    '<div style="display:flex;gap:10px;margin-top:12px"><button class="btn primary" onclick="saveReminders()">Save 🔒</button><button class="btn" onclick="testReminder()">Send a test</button></div>'+
-    '<div class="k" style="margin-top:8px">Emails 7, 3 and 1 day before a print is due, on the day, then every 3 days until you mark it printed. Sent at about 07:00.'+(c?'':' Set the start date first.')+'</div></div>';
+    remindHtml(rm,c)+'</div>';
 
   h+='<div class="card"><h3>Look</h3><div class="lbl2" style="margin-top:0">Theme</div><div class="chips" style="margin-top:4px">'+
     [['auto','Auto (phone)'],['light','Light'],['dark','Dark']].map(function(x){return '<button class="chip'+(pf.theme===x[0]?' sel':'')+'" onclick="setPref(\'theme\',\''+x[0]+'\');rerender()">'+x[1]+'</button>';}).join('')+'</div>'+
@@ -1820,14 +1900,13 @@ function renderSettings(){
       return '<button class="sw'+(pf.accent===k?' sel':'')+'" aria-label="'+k+'" style="background:'+ACCENTS[k][0]+'" onclick="setPref(\'accent\',\''+k+'\');rerender()"></button>';}).join('')+'</div>'+
     '<div class="k" style="margin-top:10px">Kept on this phone. Aircraft types always keep their own colours.</div></div>';
 
-  h+='<div class="card"><h3>Pilot in Command list</h3>';
-  (APP.pilots||[]).forEach(function(p){
-    h+='<div class="row"><span class="v" style="font-size:16px">'+esc(p)+'</span>'+
-      (APP.pilotsEditable&&APP.pilots.length>1?'<button class="edit danger" data-name="'+esc(p)+'" onclick="removePilotName(this.getAttribute(\'data-name\'))">Remove</button>':'')+'</div>';
-  });
-  h+='<div class="k" style="margin-top:8px">Names you type with Manual entry are only added here when you tick “Save this name to the list for next time”. Removing a name does not change flights that already use it.</div></div>';
+  h+='<div class="card"><h3>Lists</h3>'+[['Type',APP.types],['Pilot in Command',APP.pilots],['Flight Rules',APP.rules]].map(function(x){
+      return '<div class="row"><div><div class="k">'+x[0]+'</div><span class="v" style="font-size:15px">'+esc((x[1]||[]).join(' · '))+'</span></div></div>';
+    }).join('')+
+    '<button class="btn" style="width:100%;margin-top:8px" onclick="editLists()">Change lists 🔒</button>'+
+    '<div class="k" style="margin-top:8px">The choices when you log a flight. They are kept in the app, not as dropdowns in the sheet. A name typed with Manual entry is only added when you tick “Save this name to the list for next time”.</div></div>';
 
-  h+='<a class="bigbtn" href="'+esc(APP.sheetUrl||'#')+'" target="_blank" rel="noopener"><span class="ico">📗</span><span>Open sheet<small>Open the Google Sheet</small></span></a>';
+  h+='<a class="bigbtn" '+sheetAttrs()+'><span class="ico">📗</span><span>Open sheet<small>Opens in the Google Sheets app</small></span></a>';
   var cf=conf()||{};
   h+='<div class="card"><h3>Connection</h3><div style="font-size:15px;margin-bottom:10px">'+(keyBad?'🔑 The key was rejected.':'✔ Connected to your logbook')+
     '<div class="k" style="word-break:break-all;margin-top:4px">…'+esc(String(cf.url||'').slice(-28))+' · key ••••'+esc(String(cf.key||'').slice(-4))+'</div></div>'+
@@ -1838,15 +1917,65 @@ function renderSettings(){
   h+='</div>';
   $('#view').innerHTML=h;
 }
-var remOn=null;
-function remChoice(on){remOn=on;$('#ron').classList.toggle('sel',on);$('#roff').classList.toggle('sel',!on);}
+/* ===== print reminders: which days, what time, email, Google Calendar ===== */
+var REM_WHEN=[['d7','7 days before'],['d3','3 days before'],['d1','1 day before'],['d0','On the day'],['over','Every 3 days when overdue']];
+var remDraft=null;
+function remState(){
+  if(remDraft) return remDraft;
+  var r=APP.remind||{};
+  return {email:r.email||'',on:!!r.on,when:(Array.isArray(r.when)?r.when:['d0']).slice(),hour:(r.hour==null?7:+r.hour),cal:!!r.cal};
+}
+function remSet(k,v){
+  var d=remState(); remDraft=d;
+  var em=$('#remail'); if(em) d.email=em.value;
+  if(k==='when'){var i=d.when.indexOf(v); if(i>=0) d.when.splice(i,1); else d.when.push(v);}
+  else d[k]=v;
+  rerender();
+}
+function remDirty(){
+  if(!remDraft) return false;
+  var r=APP.remind||{}, d=remDraft, w=(Array.isArray(r.when)?r.when:['d0']).slice().sort().join();
+  return d.email.trim()!==(r.email||'')||d.on!==!!r.on||d.cal!==!!r.cal||d.hour!==(r.hour==null?7:+r.hour)||d.when.slice().sort().join()!==w;
+}
+function remindHtml(rm,c){
+  var d=remState(), hrs=[];
+  for(var x=5;x<=21;x++) hrs.push(x);
+  if(hrs.indexOf(d.hour)<0) hrs.push(d.hour);
+  var whenTxt=REM_WHEN.filter(function(w){return d.when.indexOf(w[0])>=0;}).map(function(w){return w[1].toLowerCase();}).join(', ');
+  return '<div class="lbl2">Reminders</div>'+
+    '<div class="k">Remind me</div><div class="chips" style="margin-top:6px">'+REM_WHEN.map(function(w){
+      return '<button class="chip'+(d.when.indexOf(w[0])>=0?' sel':'')+'" onclick="remSet(\'when\',\''+w[0]+'\')">'+(d.when.indexOf(w[0])>=0?'✓ ':'')+w[1]+'</button>';}).join('')+'</div>'+
+    '<div class="k" style="margin:12px 0 4px">At</div><select class="vin" id="rhour" onchange="remSet(\'hour\',+this.value)">'+hrs.sort(function(a,b){return a-b;}).map(function(x){
+      return '<option value="'+x+'"'+(x===d.hour?' selected':'')+'>'+pad2(x)+':00</option>';}).join('')+'</select>'+
+    '<div class="lbl2">Email</div>'+
+    '<input class="vin" id="remail" type="email" inputmode="email" autocomplete="email" autocapitalize="off" placeholder="name@example.com" value="'+esc(d.email)+'" oninput="remDraft=remState();remDraft.email=this.value">'+
+    '<div class="chips" style="margin-top:4px"><button class="chip'+(d.on?' sel':'')+'" onclick="remSet(\'on\',true)">On</button><button class="chip'+(d.on?'':' sel')+'" onclick="remSet(\'on\',false)">Off</button></div>'+
+    '<div class="lbl2">Google Calendar</div>'+
+    '<div class="chips" style="margin-top:4px"><button class="chip'+(d.cal?' sel':'')+'" onclick="remSet(\'cal\',true)">📅 Add to my calendar</button><button class="chip'+(d.cal?'':' sel')+'" onclick="remSet(\'cal\',false)">Off</button></div>'+
+    (rm.calOn&&!remDirty()?'<div class="k" style="margin-top:8px">✔ In your Google Calendar. Next one: <b>'+esc(fmtDate(rm.calFirst))+'</b> at '+pad2(rm.hour==null?7:rm.hour)+':00</div>':'')+
+    (rm.calErr&&!remDirty()?'<div class="note warnn" style="margin:10px 0 0">'+esc(rm.calErr)+'</div>':'')+
+    (remDirty()?'<div class="note warnn" style="margin:12px 0 0">Not saved yet. Tap Save.</div>':'')+
+    '<div style="display:flex;gap:10px;margin-top:12px"><button class="btn primary" onclick="saveReminders()">Save 🔒</button><button class="btn" onclick="testReminder()">Send a test</button></div>'+
+    '<div class="k" style="margin-top:8px">'+
+      (d.on?'Emails '+(whenTxt||'never (choose a day)')+', at about '+pad2(d.hour)+':00. ':'No emails. ')+
+      (d.cal?'Calendar: an event at '+pad2(d.hour)+':00 on every due date'+(d.when.filter(function(w){return w!=='over';}).length?', with phone notifications '+REM_WHEN.filter(function(w){return w[0]!=='over'&&d.when.indexOf(w[0])>=0;}).map(function(w){return w[1].toLowerCase();}).join(', '):'')+'. ':'')+
+      (c?'':'Set the start date first.')+'</div>';
+}
 async function saveReminders(){
   if(!online()){notify('You need signal for this.');return;}
-  var email=$('#remail').value.trim(), on=remOn===null?!!(APP.remind&&APP.remind.on):remOn;
-  if(on&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){notify('Enter the email address the reminders go to.');return;}
-  if(on&&!APP.cycle){notify('Set the print start date first, so the app knows when prints are due.',{icon:'📅'});return;}
+  var d=remState(), em=$('#remail'), email=String(em?em.value:d.email).trim();
+  if(d.on&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){notify('Enter the email address the reminders go to.');return;}
+  if(d.on&&!d.when.length){notify('Choose at least one day under “Remind me”.');return;}
+  if((d.on||d.cal)&&!APP.cycle){notify('Set the print start date first, so the app knows when prints are due.',{icon:'📅'});return;}
+  if((APP.server||0)<22&&(d.cal||remDirty())){notify('Paste Code.gs v22 in Apps Script and deploy a New version first.',{icon:'⚙️',title:'New Code.gs needed'});return;}
   var pin=await requirePin('Reminder settings','Enter your PIN to save.'); if(!pin) return;
-  server('setReminders',[pin,email,on,location.origin+location.pathname],function(a){remOn=null;setApp(a);toast(on?'Reminders on':'Reminders off');},'Saving…');
+  var when=REM_WHEN.map(function(w){return w[0];}).filter(function(w){return d.when.indexOf(w)>=0;});
+  server('setReminders',[pin,email,d.on,location.origin+location.pathname,{when:when,hour:d.hour,cal:d.cal}],function(a){
+    remDraft=null; setApp(a);
+    var r=a.remind||{};
+    if(d.cal&&r.calErr) notify(r.calErr,{icon:'📅',title:'Calendar not set up yet'});
+    else toast('Reminders saved'+(d.cal&&r.calOn?' · added to your calendar':''));
+  },'Saving…');
 }
 function testReminder(){
   if(!online()){notify('You need signal for this.');return;}
@@ -1887,29 +2016,106 @@ function valEditor(f,v){
   }
   return '<input class="vin'+(f.type==='caps'?' caps':'')+'" data-v="'+f.col+'" type="text" autocomplete="off"'+(f.type==='caps'?' autocapitalize="characters"':'')+' value="'+esc(v)+'">';
 }
+var lsFocus=null;
+function lsEd(id,arr,o){
+  o=o||{};
+  return '<div class="lsted"><div class="lchips">'+(arr.length?arr.map(function(v,i){
+      return '<span class="lchip"><span>'+esc(v)+'</span><button data-lrm="'+esc(id)+'" data-i="'+i+'" aria-label="Remove">✕</button></span>';
+    }).join(''):'<span class="k">The list is empty</span>')+'</div>'+
+    '<div class="ladd"><input class="vin'+(o.caps?' caps':'')+'" id="la_'+esc(id)+'" type="text" autocomplete="off"'+(o.hours?' inputmode="decimal"':'')+
+    (o.caps?' autocapitalize="characters"':'')+' placeholder="'+esc(o.ph||'Add a value')+'"><button data-ladd="'+esc(id)+'">＋ Add</button></div></div>';
+}
+/* adds the typed value of list "id"; returns false when it is not valid */
+function lsAddVal(x,inp,quiet){
+  var v=String(inp.value).trim(); if(!v) return true;
+  if(x.hours){v=v.replace(',','.'); if(!/^\d+(\.\d+)?$/.test(v)){if(!quiet)notify('Enter hours as a number, e.g. 0.33');return false;} v=String(parseFloat(v));}
+  if(x.caps) v=v.toUpperCase();
+  if(!x.arr.some(function(y){return String(y).toUpperCase()===v.toUpperCase();})) x.arr.push(v); else if(!quiet) toast('Already on the list');
+  inp.value=''; return true;
+}
+function lsWire(get,redraw){
+  [].forEach.call(document.querySelectorAll('[data-lrm]'),function(b){b.onclick=function(){get(b.getAttribute('data-lrm')).arr.splice(+b.getAttribute('data-i'),1);redraw();};});
+  [].forEach.call(document.querySelectorAll('[data-ladd]'),function(b){
+    var id=b.getAttribute('data-ladd'), inp=document.getElementById('la_'+id), x=get(id);
+    function add(){ if(!String(inp.value).trim()){inp.focus();return;} if(lsAddVal(x,inp,false)){lsFocus=id;redraw();} }
+    b.onclick=add;
+    inp.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();add();}});
+    if(x.caps) inp.addEventListener('input',function(){var p=inp.selectionStart;inp.value=inp.value.toUpperCase();try{inp.setSelectionRange(p,p);}catch(e){}});
+  });
+  if(lsFocus){var el=document.getElementById('la_'+lsFocus); lsFocus=null; if(el) el.focus();}
+}
+/* a value typed but not yet added when Save is tapped is added too */
+function lsFlushAll(get){
+  var okAll=true;
+  [].forEach.call(document.querySelectorAll('[data-ladd]'),function(b){
+    var id=b.getAttribute('data-ladd'), inp=document.getElementById('la_'+id);
+    if(inp&&String(inp.value).trim()&&!lsAddVal(get(id),inp,false)) okAll=false;
+  });
+  return okAll;
+}
+/* starting values when a column is switched to List */
+function listSuggest(f){
+  var c=f.col;
+  if(c==='D') return (APP.types||[]).slice(0,12);
+  if(c==='F') return (APP.pilots||[]).slice(0,12);
+  if(c==='H') return (APP.rules||[]).slice(0,12);
+  if(f.type==='hours') return ['0.33'];
+  return freq(c).slice(0,6).map(function(v){return f.type==='caps'?v.toUpperCase():v;});
+}
+
+/* ===== Settings → Lists (Type, Pilot in Command, Flight Rules) ===== */
+async function editLists(){
+  if(!online()){notify('You need signal for this.');return;}
+  if((APP.server||0)<22){notify('Paste Code.gs v22 in Apps Script and deploy a New version first.',{icon:'⚙️',title:'New Code.gs needed'});return;}
+  var pin=await requirePin('Change lists','Enter your PIN to continue.'); if(!pin) return;
+  var L={types:(APP.types||[]).slice(),pilots:(APP.pilots||[]).slice(),rules:(APP.rules||[]).slice()};
+  var T={types:['Type','Add a type'],pilots:['Pilot in Command','Add a name'],rules:['Flight Rules','Add a rule']};
+  function get(id){return {arr:L[id],caps:true};}
+  screen='flow'; setNav(false); window.scrollTo(0,0);
+  function draw(){
+    var y=window.scrollY;
+    var h='<div class="top"><h1>Lists</h1><div class="sub">The choices you tap when you log a flight</div></div><div class="pad"><div class="card">';
+    ['types','pilots','rules'].forEach(function(n){h+='<div class="lbl2"'+(n==='types'?' style="margin-top:0"':'')+'>'+T[n][0]+'</div>'+lsEd(n,L[n],{caps:true,ph:T[n][1]});});
+    h+='<div class="k" style="margin-top:4px">Tap ✕ to remove a value. Flights you already logged are not changed. A flight type can also have its own short list: Settings → Flight types → Change → List.</div></div></div>'+
+      '<div class="foot"><button class="btn" id="cx">Cancel</button><button class="btn primary" id="cs">Save</button></div>';
+    $('#view').innerHTML=h; window.scrollTo(0,y);
+    lsWire(get,draw);
+    $('#cx').onclick=function(){showTab('set');};
+    $('#cs').onclick=function(){
+      if(!lsFlushAll(get)) return;
+      var empty=['types','pilots','rules'].filter(function(n){return !L[n].length;})[0];
+      if(empty){draw();notify('The '+T[empty][0]+' list needs at least one value.');return;}
+      server('setLists',[pin,L],function(a){setApp(a);showTab('set');toast('Lists saved');},'Saving…');
+    };
+  }
+  draw();
+}
+
 async function editKind(id){
   var src=id?kindBy(id):null;
   if(id&&!src) return;
   var pin=await requirePin(src?'Change: '+src.name:'Add a flight type','Enter your PIN to continue.');
   if(!pin) return;
   var isNew=!src;
-  var k=src?{id:src.id,name:src.name,icon:src.icon||'🛫',set:Object.assign({},src.set||{})}:{id:'k'+uid(),name:'',icon:'#quad',set:{}};
+  var k=src?{id:src.id,name:src.name,icon:src.icon||'🛫',set:Object.assign({},src.set||{}),lists:JSON.parse(JSON.stringify(src.lists||{}))}:{id:'k'+uid(),name:'',icon:'#quad',set:{},lists:{}};
+  function getL(id){var c=id.slice(2), f=FIELDS.filter(function(x){return x.col===c;})[0]; k.lists[c]=k.lists[c]||[]; return {arr:k.lists[c],hours:f.type==='hours',caps:f.type==='caps'||c==='E'};}
   var modes={}; FIELDS.forEach(function(f){modes[f.col]=src?colMode(src,f.col):'ask';});
   var def=DEFAULT_KINDS.filter(function(d){return d.id===k.id;})[0];
   screen='flow'; setNav(false); window.scrollTo(0,0);
   function draw(){
     var y=window.scrollY, sel=FIELDS.filter(function(f){return modes[f.col]!=='blank';}).length, grp=null;
-    var h='<div class="top"><h1>'+(isNew?'New flight type':'Edit flight type')+'</h1><div class="sub">Ask = asked step by step · Set value = filled in for you · Blank = left empty</div></div><div class="pad">'+
+    var h='<div class="top"><h1>'+(isNew?'New flight type':'Edit flight type')+'</h1><div class="sub">Ask = asked step by step · List = tap one from your own list · Set = filled in for you · Blank = left empty</div></div><div class="pad">'+
       '<div class="card"><div class="lbl2" style="margin-top:0">Name (shown on Home)</div><input class="vin" id="kname" type="text" autocomplete="off" value="'+esc(k.name)+'">'+
       '<div class="lbl2">Icon</div><div class="icons">'+ICONS.map(function(ic){return '<button data-ic="'+esc(ic)+'" class="'+(ic===k.icon?'sel':'')+'">'+iconHtml(ic)+'</button>';}).join('')+'</div></div>'+
       '<div class="card"><h3>Columns</h3>';
     FIELDS.forEach(function(f){
       if((f.group||'')!==grp){grp=f.group||''; if(grp) h+='<div class="lbl2">'+esc(grp)+'</div>';}
-      var ms=(f.col==='B')?['ask','blank']:['ask','set','blank'];
+      var ms=(f.col==='B')?['ask','blank']:(f.col==='C'?['ask','set','blank']:['ask','list','set','blank']);
       h+='<div class="colrow"><span class="lbl">'+esc(f.label)+'</span><div class="seg">'+ms.map(function(m){
-        return '<button data-col="'+f.col+'" data-m="'+m+'" class="'+(modes[f.col]===m?'on ':'')+(m==='blank'?'b':(m==='set'?'s':''))+'">'+({ask:'Ask',set:'Set value',blank:'Blank'})[m]+'</button>';
+        return '<button data-col="'+f.col+'" data-m="'+m+'" class="'+(modes[f.col]===m?'on ':'')+({blank:'b',set:'s',list:'l'}[m]||'')+'">'+({ask:'Ask',list:'List',set:'Set',blank:'Blank'})[m]+'</button>';
       }).join('')+'</div></div>';
       if(modes[f.col]==='set') h+=valEditor(f,k.set[f.col]);
+      if(modes[f.col]==='list') h+=lsEd('k_'+f.col,k.lists[f.col]||[],{hours:f.type==='hours',caps:f.type==='caps'||f.col==='E',ph:f.type==='hours'?'Add hours, e.g. 0.5':'Add a value'});
     });
     h+='<div class="k" style="margin-top:10px">'+sel+' of '+FIELDS.length+' columns selected.</div>'+
       '<div class="chips"><button class="chip" id="kall">Ask all</button>'+(def?'<button class="chip" id="kdef">Back to default</button>':'')+'</div></div>'+
@@ -1920,9 +2126,12 @@ async function editKind(id){
     [].forEach.call(document.querySelectorAll('[data-ic]'),function(b){b.onclick=function(){k.icon=b.getAttribute('data-ic');draw();};});
     [].forEach.call(document.querySelectorAll('.seg button'),function(b){b.onclick=function(){
       var c=b.getAttribute('data-col'), m=b.getAttribute('data-m'); modes[c]=m;
-      if(m==='set'&&(k.set[c]==null||k.set[c]==='')){var f=FIELDS.filter(function(x){return x.col===c;})[0];k.set[c]=f.type==='hours'?'0.33':(f.type==='time'?'12:00':'');}
+      var f=FIELDS.filter(function(x){return x.col===c;})[0];
+      if(m==='set'&&(k.set[c]==null||k.set[c]==='')){k.set[c]=f.type==='hours'?'0.33':(f.type==='time'?'12:00':'');}
+      if(m==='list'&&!(k.lists[c]&&k.lists[c].length)) k.lists[c]=listSuggest(f);
       draw();
     };});
+    lsWire(getL,draw);
     [].forEach.call(document.querySelectorAll('.vin[data-v]'),function(el){
       var ev=function(){var c=el.getAttribute('data-v');k.set[c]=(c==='E')?el.value.toUpperCase():el.value;};
       el.addEventListener('input',ev); el.addEventListener('change',ev);
@@ -1940,9 +2149,15 @@ async function editKind(id){
     $('#cs').onclick=function(){
       var name=String(k.name||'').trim();
       if(!name){notify('Give this flight type a name.');$('#kname').focus();return;}
-      var skip=[], set={}, bad=null;
+      if(!lsFlushAll(getL)) return;
+      var skip=[], set={}, lists={}, bad=null;
       FIELDS.forEach(function(f){
         if(modes[f.col]==='blank') skip.push(f.col);
+        else if(modes[f.col]==='list'){
+          var l=(k.lists[f.col]||[]).filter(function(x){return String(x).trim()!=='';});
+          if(!l.length){bad=bad||titleOf(f)+': add at least one value to the list, or choose Ask.';return;}
+          lists[f.col]=l;
+        }
         else if(modes[f.col]==='set'){
           var v=String(k.set[f.col]==null?'':k.set[f.col]).trim();
           if(!v){bad=bad||titleOf(f)+': fill in a value, or choose Ask or Blank.';return;}
@@ -1951,8 +2166,9 @@ async function editKind(id){
           set[f.col]=v.replace(',','.');
         }
       });
-      if(bad){notify(bad);return;}
-      var item={id:k.id,name:name,icon:k.icon,skip:skip,set:set};
+      if(bad){draw();notify(bad);return;}
+      if(Object.keys(lists).length&&(APP.server||0)<22){notify('Lists need Code.gs v22. Paste it in Apps Script and deploy a New version first.',{icon:'⚙️',title:'New Code.gs needed'});return;}
+      var item={id:k.id,name:name,icon:k.icon,skip:skip,set:set,lists:lists};
       var list=kinds().map(function(x){return x.id===k.id?item:x;});
       if(isNew) list.push(item);
       server('setFlightTypes',[pin,list],function(a){setApp(a);showTab('set');toast(name+' saved');},'Saving…');
@@ -1965,13 +2181,6 @@ async function discardOp(id){
   if(!pin) return;
   qSave(qLoad().filter(function(x){return x.id!==id;})); qErr=''; rerender(); toast('Discarded');
 }
-async function removePilotName(name){
-  if(!online()){notify('You need signal for this.');return;}
-  if(!await sheetAsk({icon:'👤',title:'Remove this name?',msg:'Flights that already use it are not changed.',
-    rows:[['Pilot in Command list',name]],ok:'Remove',danger:true})) return;
-  server('removePilot',[name],function(a){setApp(a);toast('Removed '+name);},'Updating the list…');
-}
-
 /* ===== PRINT TAB ===== */
 function pickPage(p){selPage=p;drawPlist();}
 function drawPlist(){
@@ -1989,7 +2198,7 @@ function renderPrintTab(){
     '<button class="bigbtn" onclick="doPrintPdf()"><span class="ico">🖨</span><span>Print<small>Landscape PDF, opens ready to print on A4</small></span></button>'+
     '<button class="bigbtn" onclick="doPdf()"><span class="ico">📄</span><span>Download PDF<small>One landscape PDF</small></span></button>'+
     '<button class="bigbtn" onclick="doXlsx()"><span class="ico">📊</span><span>Download Excel<small>Whole logbook (.xlsx)</small></span></button>'+
-    '<a class="bigbtn" href="'+esc(APP.sheetUrl||'#')+'" target="_blank" rel="noopener"><span class="ico">📗</span><span>Open sheet<small>Open the Google Sheet</small></span></a>'+
+    '<a class="bigbtn" '+sheetAttrs()+'><span class="ico">📗</span><span>Open sheet<small>Opens in the Google Sheets app</small></span></a>'+
     '<div id="dl"></div></div>';
   drawPlist();
 }
@@ -2310,37 +2519,6 @@ function rememberLast(){
   var d={}; Object.keys(data).forEach(function(k){if(/^[C-Z]$/.test(k))d[k]=data[k];});
   var k=flowKind(); lsSet(LK,{lay:3,kind:k?k.id:null,data:d});
 }
-function guessKind(d){
-  var ks=kinds();
-  for(var i=0;i<ks.length;i++){
-    var k=ks[i], ok=true;
-    FIELDS.forEach(function(f){var m=colMode(k,f.col);if(m==='blank'&&d[f.col])ok=false;if(m==='set'&&String(d[f.col]||'')!==String(k.set[f.col]))ok=false;});
-    if(ok) return k.id;
-  }
-  return ks[0].id;
-}
-function lastFlight(){
-  var l=lsGet(LK); if(l&&l.lay===3&&l.data&&(l.data.D||l.data.E)) return l;
-  var logs=APP&&APP.logs||[]; if(!logs.length) return null;
-  var x=logs[logs.length-1], d={D:x.type,E:x.reg,F:x.pilot,G:x.remarks,H:x.rules||''};
-  HRS_COLS.split('').forEach(function(c,i){if(x.hrs[i]!==null&&x.hrs[i]!==undefined)d[c]=String(x.hrs[i]);});
-  return {kind:guessKind(d),data:d};
-}
-function repeatBtn(){
-  var l=lastFlight(); if(!l) return '';
-  var d=l.data, what=[d.D,d.E,d.F].filter(Boolean).map(esc).join(' · ');
-  return '<button class="bigbtn" onclick="repeatLast()"><span class="ico">🔂</span><span>Repeat last flight<small>'+(what||'Same details')+' · just set the date</small></span></button>';
-}
-function repeatLast(){
-  var l=lastFlight(); if(!l) return;
-  mode='log'; curKind=kindBy(l.kind)?l.kind:kinds()[0].id; mKind=null; count=2; editLog=null; editPin=null; repeating=true;
-  data=Object.assign({},l.data,{B:today(),C:nowStr()});
-  buildSteps(); screen='flow'; setNav(false);
-  var ci=-1; steps.forEach(function(s,i){if(s.col==='B'&&ci<0)ci=i;});
-  if(ci>=0){editing=true;idx=ci;}else{editing=false;idx=steps.length-1;}
-  renderStep();
-}
-
 /* ===== MOST-USED VALUES (one-tap chips, lists sorted by use) ===== */
 function freq(col){
   var key={D:'type',E:'reg',F:'pilot',G:'remarks',H:'rules'}[col], cnt={}, order=[], logs=APP&&APP.logs||[];
