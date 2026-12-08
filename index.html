@@ -323,37 +323,32 @@ setTimeout(window.__fail,7000);
 
 <script>
 /* ===== PIECE 1 of 2 ===== */
-var APP_VERSION='18.2';
+var APP_VERSION='19.0';
 /* ===== sheet headers, in order ===== */
 var FIELDS = [
   {col:'B', label:'Date', type:'date'},
-  {col:'C', label:'Type', type:'select', opt:'types'},
-  {col:'D', label:'Registration Marks', type:'caps'},
-  {col:'E', label:'Pilot or Pilot in Command', type:'select', opt:'pilots'},
-  {col:'F', label:'Details of flight and remarks', type:'area'},
-  {col:'G', label:'Flight Rules', type:'select', opt:'rules'},
-  {col:'H', group:'BVLOS Time', label:'Actual', type:'hours'},
-  {col:'I', group:'BVLOS Time', label:'FSTD', type:'hours'},
-  {col:'J', group:'Instructor', label:'MR', type:'hours'},
-  {col:'K', group:'Instructor', label:'FW', type:'hours'},
-  {col:'L', group:'Instructor', label:'HELI', type:'hours'},
-  {col:'M', group:'Instructor', label:'FSTD', type:'hours'},
-  {col:'N', label:'FSTD Actual Time', type:'hours'},
-  {col:'O', group:'Multi-Rotor · Day', label:'Dual', type:'hours'},
-  {col:'P', group:'Multi-Rotor · Day', label:'PIC', type:'hours'},
-  {col:'Q', group:'Multi-Rotor · Night', label:'Dual', type:'hours'},
-  {col:'R', group:'Multi-Rotor · Night', label:'PIC', type:'hours'},
-  {col:'S', group:'Fixed Wing · Day', label:'Dual', type:'hours'},
-  {col:'T', group:'Fixed Wing · Day', label:'PIC', type:'hours'},
-  {col:'U', group:'Fixed Wing · Night', label:'Dual', type:'hours'},
-  {col:'V', group:'Fixed Wing · Night', label:'PIC', type:'hours'},
-  {col:'W', group:'Helicopter · Day', label:'Dual', type:'hours'},
-  {col:'X', group:'Helicopter · Day', label:'PIC', type:'hours'},
-  {col:'Y', group:'Helicopter · Night', label:'Dual', type:'hours'},
-  {col:'Z', group:'Helicopter · Night', label:'PIC', type:'hours'}
+  {col:'C', label:'Local Time', type:'time'},
+  {col:'D', label:'Type', type:'select', opt:'types'},
+  {col:'E', label:'Registration Marks', type:'caps'},
+  {col:'F', label:'Pilot or Pilot in Command', type:'select', opt:'pilots'},
+  {col:'G', label:'Details of flight and remarks', type:'area'},
+  {col:'H', label:'Flight Rules', type:'select', opt:'rules'},
+  {col:'I', group:'BVLOS Time', label:'Actual', type:'hours'},
+  {col:'J', group:'BVLOS Time', label:'FSTD', type:'hours'},
+  {col:'K', group:'Instructor', label:'MR', type:'hours'},
+  {col:'L', group:'Instructor', label:'FW', type:'hours'},
+  {col:'M', group:'Instructor', label:'HELI', type:'hours'},
+  {col:'N', group:'Instructor', label:'FSTD', type:'hours'},
+  {col:'O', label:'FSTD Actual Time', type:'hours'},
+  {col:'P', group:'Multi-Rotor', label:'Dual', type:'hours'},
+  {col:'Q', group:'Multi-Rotor', label:'PIC', type:'hours'},
+  {col:'R', group:'Fixed Wing', label:'Dual', type:'hours'},
+  {col:'S', group:'Fixed Wing', label:'PIC', type:'hours'},
+  {col:'T', group:'Helicopter', label:'Dual', type:'hours'},
+  {col:'U', group:'Helicopter', label:'PIC', type:'hours'}
 ];
-var HRS_COLS='HIJKLMNOPQRSTUVWXYZ';
-/* minutes of one flight: aircraft time (columns O–Z) when there is any, otherwise the longest of the other columns */
+var HRS_COLS='IJKLMNOPQRSTU';
+/* minutes of one flight: aircraft time (columns P–U) when there is any, otherwise the longest of the other columns */
 function flightMins(h){
   var air=0,other=0;
   h.forEach(function(x,i){
@@ -366,8 +361,8 @@ function flightMins(h){
 /* Flight types (buttons on Home). You change, rename and add them in the app: Settings → Flight types (PIN).
    For each column a type either asks it, fills in a preset value, or leaves it blank. */
 var DEFAULT_KINDS = [
-  {id:'normal', name:'Log a flight', icon:'🛫', skip:['J','K','L','M','S','T','U','V','W','X','Y','Z'], set:{}},
-  {id:'instructor', name:'Log instructor flight', icon:'🎓', skip:['H','I','N','O','Q','S','T','U','V','W','X','Y','Z'], set:{}}
+  {id:'normal', name:'Log a flight', icon:'🛫', skip:['K','L','M','N','R','S','T','U'], set:{}},
+  {id:'instructor', name:'Log instructor flight', icon:'🎓', skip:['I','J','O','P','R','S','T','U'], set:{}}
 ];
 /* Drone / RPAS icons are drawn here (there is no drone emoji). Their names start with # */
 var DRONE_SVG={
@@ -421,7 +416,7 @@ function colMode(k,c){
   return (k.skip||[]).indexOf(c)>=0?'blank':'ask';
 }
 function countMode(k,m){return FIELDS.filter(function(f){return colMode(k,f.col)===m;}).length;}
-var HRS_LABELS = ['BVLOS · Actual','BVLOS · FSTD','Instructor · MR','Instructor · FW','Instructor · HELI','Instructor · FSTD','FSTD actual time','MR day · Dual','MR day · PIC','MR night · Dual','MR night · PIC','FW day · Dual','FW day · PIC','FW night · Dual','FW night · PIC','Heli day · Dual','Heli day · PIC','Heli night · Dual','Heli night · PIC'];
+var HRS_LABELS = ['BVLOS · Actual','BVLOS · FSTD','Instructor · MR','Instructor · FW','Instructor · HELI','Instructor · FSTD','FSTD actual time','MR · Dual','MR · PIC','FW · Dual','FW · PIC','Heli · Dual','Heli · PIC'];
 var MN=['January','February','March','April','May','June','July','August','September','October','November','December'];
 
 var curKind=null, repeating=false;
@@ -442,7 +437,7 @@ function conf(){var c=lsGet(CK);return c&&c.url&&c.key?c:null;}
 function call(fn,args,ms){
   var c=conf();
   if(!c) return Promise.reject(new Error('This phone is not connected to your logbook yet.'));
-  if((fn==='saveFlights'||fn==='updateFlight')&&APP&&(APP.server||0)<19) return Promise.reject(new Error('Your Code.gs is still the old version. Paste the new Code.gs, deploy a New version, and run convertLayout once. Nothing was saved.'));
+  if((fn==='saveFlights'||fn==='updateFlight')&&APP&&(APP.server||0)<21) return Promise.reject(new Error('Your Code.gs is still the old version. Paste the new Code.gs, deploy a New version, and run convertLayout once. Nothing was saved.'));
   return apiCall(c,fn,args,ms).catch(function(e){
     var cc=conf();
     if((e.code==='BADKEY'||e.code==='NOKEY')&&cc&&cc.url===c.url&&cc.key===c.key){keyBad=errMsg(e);if(screen==='tab')rerender();}
@@ -457,7 +452,7 @@ function apiCall(c,fn,args,ms){
     .then(function(txt){
       clearTimeout(t);
       var j=null; try{j=JSON.parse(txt);}catch(e){}
-      if(!j||typeof j!=='object') throw new Error('Your Apps Script sent an unexpected answer. Check that Code.gs is the v19 version and was deployed as a New version.');
+      if(!j||typeof j!=='object') throw new Error('Your Apps Script sent an unexpected answer. Check that Code.gs is the v21 version and was deployed as a New version.');
       if(!j.ok){var er=new Error(j.e||'Something went wrong.');er.code=j.code||'';throw er;}
       return j.r;
     },function(e){
@@ -510,7 +505,7 @@ try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applyPr
 function qLoad(){return lsGet(QK)||[];}
 function qSave(q){lsSet(QK,q);}
 function inQ(id){return qLoad().some(function(o){return o.id===id;});}
-function enqueue(op){op.id=op.id||uid();op.at=Date.now();op.lay=2;var q=qLoad();q.push(op);qSave(q);return op;}
+function enqueue(op){op.id=op.id||uid();op.at=Date.now();op.lay=3;var q=qLoad();q.push(op);qSave(q);return op;}
 function qFlights(){var out=[];qLoad().forEach(function(op){if(op.op==='save')op.flights.forEach(function(f){out.push({op:op,f:f});});});return out;}
 /* is the "start a new page" choice on, counting changes still waiting to upload? */
 function effNewPage(){
@@ -529,7 +524,7 @@ function flush(){
       while(true){
         var q=qLoad(); if(!q.length) break;
         var op=q[0], res=null;
-        if(op.op==='save') res=await call('saveFlights',[op.flights,{id:op.id,lay:2,savePilots:op.savePilots||[]}],60000);
+        if(op.op==='save') res=await call('saveFlights',[op.flights,{id:op.id,lay:3,savePilots:op.savePilots||[]}],60000);
         else if(op.op==='newPage') res=null;   // old offline new-page request: a new page now needs the PIN, so it is dropped
         qSave(qLoad().filter(function(x){return x.id!==op.id;}));
         RESULTS[op.id]=res; qErr='';
@@ -568,20 +563,34 @@ function boot(){
   migrateQueue();
   startApp();
 }
-/* flights saved on this phone by the old app (before the 27-column layout) use the old column letters: move them across once */
+/* flights saved on this phone by an older app use older column letters: move them across once (old -> v20 letters -> v21 letters) */
 var OLD2NEW={B:'B',D:'C',E:'D',F:'E',G:'F',H:'H',I:'I',J:'J',K:'K',L:'M',M:'O',N:'P',O:'S',P:'T'};
+/* v20 letters -> v21 letters (Day and Night are added together; there is a new Local Time column C) */
+var V20TO21={B:'B',C:'D',D:'E',E:'F',F:'G',G:'H',H:'I',I:'J',J:'K',K:'L',L:'M',M:'N',N:'O',O:'P',Q:'P',P:'Q',R:'Q',S:'R',U:'R',T:'S',V:'S',W:'T',Y:'T',X:'U',Z:'U'};
+function toV21(f){
+  var o={};
+  Object.keys(f).forEach(function(k){
+    var n=V20TO21[k], v=f[k]; if(!n||v==='') return;
+    if(o[n]!==undefined&&o[n]!==''&&/^[P-U]$/.test(n)){var a=parseFloat(String(o[n]).replace(',','.')),b=parseFloat(String(v).replace(',','.'));o[n]=(isNaN(a)||isNaN(b))?v:String(Math.round((a+b)*100)/100);}
+    else o[n]=v;
+  });
+  return o;
+}
 function migrateQueue(){
   var q=qLoad(), ch=false;
   q.forEach(function(op){
-    if(op.op!=='save'||op.lay===2) return;
-    op.flights=op.flights.map(function(f){var o={};Object.keys(f).forEach(function(k){var n=OLD2NEW[k];if(n&&f[k]!=='')o[n]=f[k];});return o;});
-    op.lay=2; ch=true;
+    if(op.op!=='save'||op.lay===3) return;
+    op.flights=op.flights.map(function(f){
+      if(!op.lay){var o={};Object.keys(f).forEach(function(k){var n=OLD2NEW[k];if(n&&f[k]!=='')o[n]=f[k];});f=o;}
+      return toV21(f);
+    });
+    op.lay=3; ch=true;
   });
   if(ch) qSave(q);
 }
 function startApp(){
   var c=lsGet(AK);
-  if(c&&c.pages&&(c.server||0)>=19){APP=c;showTab('home');} else busy(true,'Loading…');
+  if(c&&c.pages&&(c.server||0)>=21){APP=c;showTab('home');} else busy(true,'Loading…');
   lockCheck(true);
   refreshFromServer(true);
   setTimeout(checkUpdate,2500);
@@ -666,7 +675,7 @@ function banners(){
     h+='<div class="banner b-q">⏳ <b>'+(qn?plural(qn,'flight'):plural(ql,'change'))+' waiting to upload.</b>'+
       (qErr?'<br>'+esc(qErr):'')+'<br><button class="chip" onclick="uploadNow()">Upload now</button></div>';
   }
-  if(APP&&(APP.server||0)<19) h+='<div class="banner b-due">⚠️ <b>Your Code.gs is still the old version.</b> Saving is paused. Paste the new Code.gs in Apps Script, save, deploy a New version, then choose convertLayout and tap Run once.</div>';
+  if(APP&&(APP.server||0)<21) h+='<div class="banner b-due">⚠️ <b>Your Code.gs is still the old version.</b> Saving is paused. Paste the new Code.gs in Apps Script, save, deploy a New version, then choose convertLayout and tap Run once.</div>';
   if(APP&&APP.layout) h+='<div class="banner b-due">⚠️ <b>Sheet layout problem.</b> '+esc(APP.layout)+(qn?'<br>Your '+plural(qn,'flight')+' stay safe on this phone until it is fixed.':'')+'</div>';
   if(keyBad) h+='<div class="banner b-due" onclick="renderSetup()">🔑 <b>Your logbook did not accept this phone’s secret key.</b> '+esc(keyBad)+'<br><button class="chip">Enter the key</button></div>';
   var d=duePeriods().length;
@@ -761,7 +770,7 @@ function allFlights(){
   var out=(APP.logs||[]).map(function(l){return {date:l.date,type:l.type,reg:l.reg,pilot:l.pilot,mins:l.mins};});
   qFlights().forEach(function(x){
     var m=flightMins(HRS_COLS.split('').map(function(c){return x.f[c]||null;}));
-    out.push({date:x.f.B,type:x.f.C,reg:x.f.D,pilot:x.f.E,mins:m,q:true});
+    out.push({date:x.f.B,type:x.f.D,reg:x.f.E,pilot:x.f.F,mins:m,q:true});
   });
   return out;
 }
@@ -1070,16 +1079,16 @@ function hrsTags(arr){
 function isInstr(h){return [2,3,4,5].some(function(i){return h[i]!==null&&h[i]!==undefined&&h[i]!=='';});}
 function logCard(l,act){
   return '<div class="log'+(act?' tap':'')+'"'+(act?' data-pg="'+l.page+'" data-i="'+l.i+'"':'')+' style="border-left-color:'+typeColor(l.type)+'">'+
-    '<div class="h"><span>#'+esc(l.no)+' · '+esc(l.dateDisp)+(isInstr(l.hrs)?'<span class="itag">🎓 Instructor</span>':'')+'</span><span>'+esc(l.rules||'')+'</span></div>'+
+    '<div class="h"><span>#'+esc(l.no)+' · '+esc(l.dateDisp)+(l.time?' · '+esc(l.time):'')+(isInstr(l.hrs)?'<span class="itag">🎓 Instructor</span>':'')+'</span><span>'+esc(l.rules||'')+'</span></div>'+
     '<div class="s">'+typePill(l.type)+(l.type?' ':'')+[l.reg,l.pilot].filter(String).map(esc).join(' · ')+'</div>'+
     (l.remarks?'<div class="s">'+esc(l.remarks)+'</div>':'')+hrsTags(l.hrs)+
     (act?'<div class="acts"><button class="edit" data-act="edit">✏️ Edit</button><button class="edit danger" data-act="rm">🗑 Remove</button></div>':'')+
   '</div>';
 }
 function queuedCard(f){
-  return '<div class="log q" style="border-left-color:'+typeColor(f.C)+'"><div class="h"><span>⏳ '+esc(fmtDate(f.B)||'No date')+'</span><span>'+esc(f.G||'')+'</span></div>'+
-    '<div class="s">'+typePill(f.C)+(f.C?' ':'')+[f.D,f.E].filter(Boolean).map(esc).join(' · ')+'</div>'+
-    (f.F?'<div class="s">'+esc(f.F)+'</div>':'')+hrsTags(HRS_COLS.split('').map(function(c){return f[c]||null;}))+'</div>';
+  return '<div class="log q" style="border-left-color:'+typeColor(f.D)+'"><div class="h"><span>⏳ '+esc(fmtDate(f.B)||'No date')+(f.C?' · '+esc(f.C):'')+'</span><span>'+esc(f.H||'')+'</span></div>'+
+    '<div class="s">'+typePill(f.D)+(f.D?' ':'')+[f.E,f.F].filter(Boolean).map(esc).join(' · ')+'</div>'+
+    (f.G?'<div class="s">'+esc(f.G)+'</div>':'')+hrsTags(HRS_COLS.split('').map(function(c){return f[c]||null;}))+'</div>';
 }
 var LF={per:'',type:'',reg:'',pilot:''}, lfOpen=false;
 var PERIODS=[['','All time'],['month','This month'],['30','Last 30 days'],['90','Last 90 days'],['year','This year']];
@@ -1358,7 +1367,8 @@ function flowKind(){
   if(mode==='multi') return (mKind&&kindBy(mKind))||kinds()[0];
   return kindBy(curKind)||kinds()[0];
 }
-function fieldsBy(m){var k=flowKind();if(!k)return m==='ask'?FIELDS:[];return FIELDS.filter(function(f){return colMode(k,f.col)===m;});}
+function flowMode(k,c){return (mode==='multi'&&c==='C')?'blank':colMode(k,c);}   // several flights at once: no time (each flight has its own)
+function fieldsBy(m){var k=flowKind();if(!k)return m==='ask'?FIELDS:[];return FIELDS.filter(function(f){return flowMode(k,f.col)===m;});}
 function activeFields(){return fieldsBy('ask');}
 function flowTitle(){
   if(mode==='edit') return 'Edit flight #'+editLog.no;
@@ -1443,7 +1453,7 @@ function renderStep(){
   }
 
   var badgesH='';
-  if(flowKind()&&flowKind().id==='instructor' && ['J','K','L','M'].indexOf(s.col)>=0) badgesH+='<span class="grp star">★ Instructor flight</span> ';
+  if(flowKind()&&flowKind().id==='instructor' && ['K','L','M','N'].indexOf(s.col)>=0) badgesH+='<span class="grp star">★ Instructor flight</span> ';
   if(s.group) badgesH+='<span class="grp">'+esc(s.group)+'</span>';
   var head=flowTitle();
 
@@ -1583,7 +1593,7 @@ function showVal(f,v){
   if(v===''||v==null) return '<span class="v empty">— empty —</span>';
   var extra='';
   if(f.col==='B') v=fmtDate(v);
-  if(f.col==='E'&&isManualPilot(v)) extra='<div class="k">'+(data.Fsave?'Typed in · will be added to the list':'Typed in · not added to the list')+'</div>';
+  if(f.col==='F'&&isManualPilot(v)) extra='<div class="k">'+(data.Fsave?'Typed in · will be added to the list':'Typed in · not added to the list')+'</div>';
   return '<span class="v">'+esc(v)+'</span>'+extra;
 }
 function logKey(date){return date||'';}
@@ -1649,7 +1659,7 @@ function renderReview(){
 function buildFlights(){
   var k=flowKind(), base={};
   FIELDS.forEach(function(f){
-    var m=k?colMode(k,f.col):'ask';
+    var m=k?flowMode(k,f.col):'ask';
     base[f.col]= m==='ask' ? (data[f.col]||'') : (m==='set' ? String(k.set[f.col]) : '');
   });
   var arr=[base];
@@ -1673,7 +1683,7 @@ async function save(){
       if(!ok) return;
     }
   }
-  var op=enqueue({op:'save',flights:buildFlights(),savePilots:(data.Fsave&&isManualPilot(data.E))?[data.E]:[]});
+  var op=enqueue({op:'save',flights:buildFlights(),savePilots:(data.Fsave&&isManualPilot(data.F))?[data.F]:[]});
   rememberLast(); clearDraft();
   if(!online()){showSaved(null,op);return;}
   busy(true,'Saving…');
@@ -1729,7 +1739,7 @@ async function startEdit(l){
   var pin=await requirePin('Edit flight #'+l.no,l.dateDisp+(l.reg?' · '+l.reg:'')+'\nEnter your PIN to edit it.');
   if(!pin) return;
   editPin=pin; editLog=l; mode='edit'; mKind=null; count=2; editing=false;
-  data={B:l.date,C:l.type,D:l.reg,E:l.pilot,F:l.remarks,G:l.rules||''};
+  data={B:l.date,C:l.time||'',D:l.type,E:l.reg,F:l.pilot,G:l.remarks,H:l.rules||''};
   HRS_COLS.split('').forEach(function(c,i){if(l.hrs[i]!==null&&l.hrs[i]!==undefined)data[c]=String(l.hrs[i]);});
   buildSteps(); idx=steps.length-1; screen='flow'; setNav(false); renderStep();
 }
@@ -1739,7 +1749,7 @@ async function saveEdit(){
   var w=saveChecks([f],editLog);
   if(w.length&&!await sheetAsk({icon:'⚠️',warn:true,title:'Check before saving',msg:w.map(function(x){return '• '+x;}).join('\n'),ok:'Save anyway',cancel:'Go back'})) return;
   var no=editLog.no;
-  server('updateFlight',[editPin,editLog.page,editLog.i,editLog.fp,f,{lay:2,savePilot:!!(data.Fsave&&isManualPilot(data.E))}],function(a){
+  server('updateFlight',[editPin,editLog.page,editLog.i,editLog.fp,f,{lay:3,savePilot:!!(data.Fsave&&isManualPilot(data.F))}],function(a){
     editPin=null; editLog=null; mode='log'; APP=a; lsSet(AK,a); toast('Flight #'+no+' updated'); showTab('logs');
   },'Saving changes…');
 }
@@ -1761,7 +1771,7 @@ function renderSettings(){
   q.forEach(function(op){
     if(op.op!=='save') return;
     op.flights.forEach(function(f,j){
-      h+='<div class="row"><div><span class="v" style="font-size:15px">⏳ '+esc(fmtDate(f.B)||'No date')+'</span><div class="k">'+[f.C,f.D,f.E].filter(Boolean).map(esc).join(' · ')+'</div></div>'+
+      h+='<div class="row"><div><span class="v" style="font-size:15px">⏳ '+esc(fmtDate(f.B)||'No date')+(f.C?' · '+esc(f.C):'')+'</span><div class="k">'+[f.D,f.E,f.F].filter(Boolean).map(esc).join(' · ')+'</div></div>'+
         (j===0?'<button class="edit danger" onclick="discardOp(\''+op.id+'\')">Discard</button>':'')+'</div>';
     });
   });
@@ -1864,12 +1874,12 @@ async function disconnect(){
 }
 function valEditor(f,v){
   v=(v==null)?'':String(v);
-  if(f.col==='C'||f.col==='G'){
-    var opts=(f.col==='C'?(APP.types||[]):(APP.rules||[])).slice(); if(v&&opts.indexOf(v)<0) opts.unshift(v);
+  if(f.col==='D'||f.col==='H'){
+    var opts=(f.col==='D'?(APP.types||[]):(APP.rules||[])).slice(); if(v&&opts.indexOf(v)<0) opts.unshift(v);
     return '<select class="vin" data-v="'+f.col+'"><option value="">Choose…</option>'+opts.map(function(o){return '<option'+(o===v?' selected':'')+'>'+esc(o)+'</option>';}).join('')+'</select>';
   }
-  if(f.col==='E'){
-    return '<input class="vin" data-v="E" type="text" list="pilotlist" autocapitalize="characters" autocomplete="off" value="'+esc(v)+'">'+
+  if(f.col==='F'){
+    return '<input class="vin" data-v="F" type="text" list="pilotlist" autocapitalize="characters" autocomplete="off" value="'+esc(v)+'">'+
       '<datalist id="pilotlist">'+(APP.pilots||[]).map(function(p){return '<option value="'+esc(p)+'">';}).join('')+'</datalist>';
   }
   if(f.type==='hours'){
@@ -1910,11 +1920,11 @@ async function editKind(id){
     [].forEach.call(document.querySelectorAll('[data-ic]'),function(b){b.onclick=function(){k.icon=b.getAttribute('data-ic');draw();};});
     [].forEach.call(document.querySelectorAll('.seg button'),function(b){b.onclick=function(){
       var c=b.getAttribute('data-col'), m=b.getAttribute('data-m'); modes[c]=m;
-      if(m==='set'&&(k.set[c]==null||k.set[c]==='')){var f=FIELDS.filter(function(x){return x.col===c;})[0];k.set[c]=f.type==='hours'?'0.33':'';}
+      if(m==='set'&&(k.set[c]==null||k.set[c]==='')){var f=FIELDS.filter(function(x){return x.col===c;})[0];k.set[c]=f.type==='hours'?'0.33':(f.type==='time'?'12:00':'');}
       draw();
     };});
     [].forEach.call(document.querySelectorAll('.vin[data-v]'),function(el){
-      var ev=function(){var c=el.getAttribute('data-v');k.set[c]=(c==='D')?el.value.toUpperCase():el.value;};
+      var ev=function(){var c=el.getAttribute('data-v');k.set[c]=(c==='E')?el.value.toUpperCase():el.value;};
       el.addEventListener('input',ev); el.addEventListener('change',ev);
     });
     [].forEach.call(document.querySelectorAll('[data-q]'),function(b){b.onclick=function(){k.set[b.getAttribute('data-q')]='0.33';draw();};});
@@ -1937,6 +1947,7 @@ async function editKind(id){
           var v=String(k.set[f.col]==null?'':k.set[f.col]).trim();
           if(!v){bad=bad||titleOf(f)+': fill in a value, or choose Ask or Blank.';return;}
           if(f.type==='hours'&&!/^\d+([.,]\d+)?$/.test(v)){bad=bad||titleOf(f)+': the value must be a number, e.g. 0.33.';return;}
+          if(f.type==='time'&&!/^([01]?\d|2[0-3]):[0-5]\d$/.test(v)){bad=bad||titleOf(f)+': the value must be a time like 12:30.';return;}
           set[f.col]=v.replace(',','.');
         }
       });
@@ -2002,18 +2013,20 @@ async function buildPdfServer(){
   }finally{busy(false);}
 }
 
-/* ===== logbook PDF drawn in the app: one A4 landscape sheet per logbook page (all 27 columns), fills the whole page ===== */
+/* ===== logbook PDF drawn in the app: one A4 landscape sheet per logbook page, laid out like the original logbook ===== */
 async function makePdf(d){
   var L=PDFLib, doc=await L.PDFDocument.create();
   var F=await doc.embedFont(L.StandardFonts.Helvetica), FB=await doc.embedFont(L.StandardFonts.HelveticaBold);
   var W=841.89, H=595.28, M=20, CW=W-2*M, CH=H-2*M;
+  var NC=d.widths.length;                                    // printed columns B–U
   var tw=d.widths.reduce(function(a,b){return a+b;},0), xs=[M];
   d.widths.forEach(function(w){xs.push(xs[xs.length-1]+w/tw*CW);});
   function clean(x){return String(x==null?'':x).replace(/\s*\n\s*/g,' ').replace(/[^\x20-\x7E\xA0-\xFF]/g,'').trim();}
-  var blk=L.rgb(0,0,0), head=L.rgb(.9,.9,.9), zebra=L.rgb(.955,.955,.955), wht=L.rgb(1,1,1), grey=L.rgb(.35,.35,.35);
-  var NR=(d.pages[0]&&d.pages[0].rows.length)||15;
-  var BAND=44, G1=20, G2=17, G3=17, TOT=28, FOOT=14, ROW=Math.min(22,(CH-BAND-G1-G2-G3-TOT-FOOT-4)/NR);
-  var wp=(d.who||'').split(' \u00b7 ');
+  var blk=L.rgb(0,0,0), head=L.rgb(.9,.9,.9), zebra=L.rgb(.955,.955,.955), wht=L.rgb(1,1,1), band=L.rgb(.937,.937,.937), grey=L.rgb(.35,.35,.35);
+  var NR=(d.pages[0]&&d.pages[0].rows.length)||20;
+  var TITLE=26, NAMEH=22, SIGH=34, GAP1=6, G1=20, G2=20, GAP2=5, TOT1=20, TOT2=22, FOOT=14;
+  var ROW=Math.min(21,(CH-TITLE-NAMEH-SIGH-GAP1-G1-G2-GAP2-TOT1-TOT2-FOOT-4)/NR);
+  var wp=(d.who||'').split(' · ');
   var pName=clean(d.name!=null?d.name:wp[0]), pLic=clean(d.licence!=null?d.licence:(wp[1]||'').replace(/^Licence\s*/,''));
   function fit(txt,w,h,f,sz0,minSz){
     var maxW=w-3, sz=sz0, lines;
@@ -2043,34 +2056,49 @@ async function makePdf(d){
       var f=o.bold?FB:F, t=fit(txt,w,h,f,o.size||8,o.min||4.5), lh=t.sz*1.12;
       var y0=y+h/2+(t.lines.length*lh)/2-t.sz*0.88;
       t.lines.forEach(function(ln,i){
-        var tx=o.align==='left'?x+2:(o.align==='right'?x+w-2-f.widthOfTextAtSize(ln,t.sz):x+(w-f.widthOfTextAtSize(ln,t.sz))/2);
+        var tw2=f.widthOfTextAtSize(ln,t.sz);
+        var tx=o.align==='left'?x+4:(o.align==='right'?x+w-4-tw2:x+(w-tw2)/2);
         pg.drawText(ln,{x:tx,y:y0-i*lh,size:t.sz,font:f,color:blk});
       });
     }
-    var t=M;
-    /* name, licence number and place for the signature */
-    var top=t, bb={bw:.9,bold:1,size:11,align:'left',fill:wht};
-    cell(t,BAND,1,4,'Name: '+pName,bb); cell(t,BAND,5,6,'Licence No: '+pLic,bb); cell(t,BAND,7,25,'Signature:',bb);
-    t+=BAND;
+    var t=M, top=t, topH=TITLE+NAMEH+SIGH+GAP1;
+    /* title, name and licence number, signature: a grey band with white boxes, like the original logbook */
+    pg.drawRectangle({x:M,y:H-top-topH,width:CW,height:topH,color:band});
+    cell(t,TITLE,1,NC,'U.A.S. Logbook',{bold:1,size:15});
+    t+=TITLE;
+    cell(t,NAMEH,1,2,'Name:',{bold:1,size:10.5,align:'left'});
+    cell(t+2,NAMEH-4,3,5,pName,{bw:.8,fill:wht,bold:1,size:11,min:7});
+    cell(t,NAMEH,6,6,'Licence Number:',{bold:1,size:10.5,align:'right'});
+    cell(t+2,NAMEH-4,7,10,pLic,{bw:.8,fill:wht,bold:1,size:11,min:7});
+    t+=NAMEH;
+    cell(t,SIGH,1,2,'Signature:',{bold:1,size:10.5,align:'left'});
+    cell(t+2,SIGH-4,3,6,'',{bw:.8,fill:wht});
+    t+=SIGH+GAP1;
+    /* header: two rows */
     var hb={fill:head,bw:.9,bold:1,size:8,min:4.5};
-    ['Date','Type','Reg. Marks','Pilot in Command','Details of Flight and Remarks','Flight Rules'].forEach(function(x,k){cell(t,G1+G2+G3,k+1,k+1,x,hb);});
-    cell(t,G1,7,8,'BVLOS Time',hb); cell(t+G1,G2+G3,7,7,'Actual',hb); cell(t+G1,G2+G3,8,8,'FSTD',hb);
-    cell(t,G1,9,12,'Instructor',hb); ['MR','FW','HELI','FSTD'].forEach(function(x,k){cell(t+G1,G2+G3,9+k,9+k,x,hb);});
-    cell(t,G1+G2+G3,13,13,'FSTD ACTUAL TIME',hb);
-    [[14,'Multi-Rotor'],[18,'Fixed Wing'],[22,'Helicopter']].forEach(function(g){
-      cell(t,G1,g[0],g[0]+3,g[1],hb);
-      cell(t+G1,G2,g[0],g[0]+1,'Day',hb); cell(t+G1,G2,g[0]+2,g[0]+3,'Night',hb);
-      ['Dual','PIC','Dual','PIC'].forEach(function(x,k){cell(t+G1+G2,G3,g[0]+k,g[0]+k,x,hb);});
+    ['Date','Local Time','Type','Reg. Marks','Pilot in Command','Details of Flight and Remarks','Flight Rules'].forEach(function(x,k){cell(t,G1+G2,k+1,k+1,x,hb);});
+    cell(t,G1,8,9,'BVLOS Time',hb); cell(t+G1,G2,8,8,'Actual',hb); cell(t+G1,G2,9,9,'FSTD',hb);
+    cell(t,G1,10,13,'Instructor',hb); ['MR','FW','HELI','FSTD'].forEach(function(x,k){cell(t+G1,G2,10+k,10+k,x,hb);});
+    cell(t,G1+G2,14,14,'FSTD ACTUAL TIME',hb);
+    [[15,'Multi-Rotor'],[17,'Fixed Wing'],[19,'Helicopter']].forEach(function(g){
+      cell(t,G1,g[0],g[0]+1,g[1],hb);
+      cell(t+G1,G2,g[0],g[0],'Dual',hb); cell(t+G1,G2,g[0]+1,g[0]+1,'PIC',hb);
     });
-    t+=G1+G2+G3;
+    t+=G1+G2;
+    /* log rows (every column centred) */
     for(var r=0;r<NR;r++){
       var row=p.rows[r]||[];
-      for(c=1;c<=25;c++) cell(t,ROW,c,c,row[c-1],{bw:.6,fill:(r%2===1)?zebra:wht,size:9,min:4.5,align:'center'});
+      for(var c=1;c<=NC;c++) cell(t,ROW,c,c,row[c-1],{bw:.6,fill:(r%2===1)?zebra:wht,size:9,min:4.5,align:'center'});
       t+=ROW;
     }
-    cell(t,TOT,1,6,p.total?'Total Flight Time:  '+p.total:'Total Flight Time',{bw:1,bold:1,size:11,fill:wht});
-    for(c=7;c<=25;c++) cell(t,TOT,c,c,(p.sums||[])[c-7],{bw:1,bold:1,size:8,min:4.5,fill:wht});
-    t+=TOT;
+    t+=GAP2;
+    /* the two total rows, as in the original logbook */
+    cell(t,TOT1,1,7,'TOTAL',{bw:1,bold:1,size:10,fill:wht});
+    for(c=8;c<=NC;c++) cell(t,TOT1,c,c,(p.sums||[])[c-8],{bw:1,bold:1,size:9,min:5,fill:wht});
+    t+=TOT1;
+    cell(t,TOT2,1,7,'TOTAL FLIGHT TIME (HOURS & MINUTES)',{bw:1,bold:1,size:10,fill:wht});
+    cell(t,TOT2,8,NC,p.total||'',{bw:1,bold:1,size:12,fill:wht});
+    t+=TOT2;
     pg.drawRectangle({x:M,y:H-t,width:CW,height:t-top,borderColor:blk,borderWidth:1.8});
     var fr=clean(p.note||'');
     if(fr) pg.drawText(fr,{x:M+CW-F.widthOfTextAtSize(fr,7),y:H-t-10,size:7,font:F,color:grey});
@@ -2258,13 +2286,13 @@ function saveDraft(){
   if(mode==='edit'||screen!=='flow') return;
   var filled=Object.keys(data).some(function(k){return k!=='B'&&k!=='Bok'&&data[k]!==''&&data[k]!=null;})||idx>1;
   if(!filled) return;
-  lsSet(DK,{lay:2,mode:mode,curKind:curKind,mKind:mKind,count:count,data:data,idx:idx,editing:editing,repeating:repeating,at:Date.now()});
+  lsSet(DK,{lay:3,mode:mode,curKind:curKind,mKind:mKind,count:count,data:data,idx:idx,editing:editing,repeating:repeating,at:Date.now()});
 }
 function clearDraft(){lsDel(DK);}
-function getDraft(){var d=lsGet(DK);return d&&d.lay===2&&d.data&&Date.now()-d.at<14*86400000?d:null;}
+function getDraft(){var d=lsGet(DK);return d&&d.lay===3&&d.data&&Date.now()-d.at<14*86400000?d:null;}
 function draftHtml(){
   var d=getDraft(); if(!d) return '';
-  var x=d.data, what=[x.C,x.D].filter(Boolean).map(esc).join(' · ');
+  var x=d.data, what=[x.D,x.E].filter(Boolean).map(esc).join(' · ');
   return '<div class="draft">📝 <b>Unfinished flight</b> from '+esc(fmtAt(new Date(d.at).toISOString()))+(what?'<br>'+what:'')+
     '<div class="dacts"><button class="dbtn primary" onclick="resumeDraft()">Continue</button><button class="dbtn" onclick="clearDraft();rerender()">Discard</button></div></div>';
 }
@@ -2280,7 +2308,7 @@ function resumeDraft(){
 var LK='uasLast7';
 function rememberLast(){
   var d={}; Object.keys(data).forEach(function(k){if(/^[C-Z]$/.test(k))d[k]=data[k];});
-  var k=flowKind(); lsSet(LK,{lay:2,kind:k?k.id:null,data:d});
+  var k=flowKind(); lsSet(LK,{lay:3,kind:k?k.id:null,data:d});
 }
 function guessKind(d){
   var ks=kinds();
@@ -2292,21 +2320,21 @@ function guessKind(d){
   return ks[0].id;
 }
 function lastFlight(){
-  var l=lsGet(LK); if(l&&l.lay===2&&l.data&&(l.data.C||l.data.D)) return l;
+  var l=lsGet(LK); if(l&&l.lay===3&&l.data&&(l.data.D||l.data.E)) return l;
   var logs=APP&&APP.logs||[]; if(!logs.length) return null;
-  var x=logs[logs.length-1], d={C:x.type,D:x.reg,E:x.pilot,F:x.remarks,G:x.rules||''};
+  var x=logs[logs.length-1], d={D:x.type,E:x.reg,F:x.pilot,G:x.remarks,H:x.rules||''};
   HRS_COLS.split('').forEach(function(c,i){if(x.hrs[i]!==null&&x.hrs[i]!==undefined)d[c]=String(x.hrs[i]);});
   return {kind:guessKind(d),data:d};
 }
 function repeatBtn(){
   var l=lastFlight(); if(!l) return '';
-  var d=l.data, what=[d.C,d.D,d.E].filter(Boolean).map(esc).join(' · ');
+  var d=l.data, what=[d.D,d.E,d.F].filter(Boolean).map(esc).join(' · ');
   return '<button class="bigbtn" onclick="repeatLast()"><span class="ico">🔂</span><span>Repeat last flight<small>'+(what||'Same details')+' · just set the date</small></span></button>';
 }
 function repeatLast(){
   var l=lastFlight(); if(!l) return;
   mode='log'; curKind=kindBy(l.kind)?l.kind:kinds()[0].id; mKind=null; count=2; editLog=null; editPin=null; repeating=true;
-  data=Object.assign({},l.data,{B:today()});
+  data=Object.assign({},l.data,{B:today(),C:nowStr()});
   buildSteps(); screen='flow'; setNav(false);
   var ci=-1; steps.forEach(function(s,i){if(s.col==='B'&&ci<0)ci=i;});
   if(ci>=0){editing=true;idx=ci;}else{editing=false;idx=steps.length-1;}
@@ -2315,7 +2343,7 @@ function repeatLast(){
 
 /* ===== MOST-USED VALUES (one-tap chips, lists sorted by use) ===== */
 function freq(col){
-  var key={C:'type',D:'reg',E:'pilot',F:'remarks',G:'rules'}[col], cnt={}, order=[], logs=APP&&APP.logs||[];
+  var key={D:'type',E:'reg',F:'pilot',G:'remarks',H:'rules'}[col], cnt={}, order=[], logs=APP&&APP.logs||[];
   function add(v,w){v=String(v||'').trim();if(!v)return;if(!(v in cnt)){cnt[v]=0;order.push(v);}cnt[v]+=w;}
   logs.forEach(function(l,i){add(l[key],1+i/((logs.length||1)*3));});   // newer flights count a little more
   qFlights().forEach(function(x){add(x.f[col],1.4);});
@@ -2337,15 +2365,15 @@ function freqChips(col,n){
 
 /* ===== CHECKS BEFORE SAVING ===== */
 function fKey(f){
-  return ('BCDEFG'+HRS_COLS).split('').map(function(c){
+  return ('BCDEFGH'+HRS_COLS).split('').map(function(c){
     var v=String(f[c]==null?'':f[c]).trim();
-    if(c==='D') v=v.toUpperCase();
+    if(c==='E') v=v.toUpperCase();
     if(HRS_COLS.indexOf(c)>=0&&v!==''){var n=parseFloat(v.replace(',','.'));v=isNaN(n)?v:String(n);}
     return v;
   }).join('|');
 }
 function logAsFlight(l){
-  var f={B:l.date,C:l.type,D:l.reg,E:l.pilot,F:l.remarks,G:l.rules};
+  var f={B:l.date,C:l.time||'',D:l.type,E:l.reg,F:l.pilot,G:l.remarks,H:l.rules};
   HRS_COLS.split('').forEach(function(c,i){if(l.hrs[i]!==null&&l.hrs[i]!==undefined)f[c]=String(l.hrs[i]);});
   return f;
 }
@@ -2359,7 +2387,7 @@ function saveChecks(fl,self){
       if(v>8) w.push(lab+HRS_LABELS[i]+' is '+v+' hours (more than 8).');
     });
     var k=fKey(f);
-    if(f.B&&f.D&&!done[k]){
+    if(f.B&&f.E&&!done[k]){
       done[k]=1;
       var dup=(APP.logs||[]).filter(function(l){return !(self&&l.page===self.page&&l.i===self.i)&&fKey(logAsFlight(l))===k;})[0];
       if(dup) w.push(lab+'flight #'+dup.no+' has exactly the same details (date, aircraft, remarks and hours). Is this a repeat on purpose?');
