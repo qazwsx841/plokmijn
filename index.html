@@ -323,7 +323,7 @@ setTimeout(window.__fail,7000);
 
 <script>
 /* ===== PIECE 1 of 2 ===== */
-var APP_VERSION='17.2';
+var APP_VERSION='17.3';
 /* ===== sheet headers, in order ===== */
 var FIELDS = [
   {col:'B', label:'Date', type:'date'},
@@ -635,9 +635,9 @@ function banners(){
   if(APP&&APP.layout) h+='<div class="banner b-due">⚠️ <b>Sheet layout problem.</b> '+esc(APP.layout)+(qn?'<br>Your '+plural(qn,'flight')+' stay safe on this phone until it is fixed.':'')+'</div>';
   if(keyBad) h+='<div class="banner b-due" onclick="renderSetup()">🔑 <b>Your logbook did not accept this phone’s secret key.</b> '+esc(keyBad)+'<br><button class="chip">Enter the key</button></div>';
   var d=duePeriods().length;
-  if(d&&tab!=='dash') h+='<div class="banner b-due" onclick="showTab(\'dash\')">🖨 <b>60-day print due.</b> Tap to open the Dashboard.</div>';
+  if(d&&tab!=='dash') h+='<div class="banner b-due" onclick="showTab(\'dash\')">🖨 <b>'+cyDays()+'-day print due.</b> Tap to open the Dashboard.</div>';
   var up=printSoon();
-  if(!d&&up&&tab==='home') h+='<div class="banner b-q" onclick="showTab(\'dash\')">🖨 60-day print due <b>'+(up.left===0?'today':(up.left===1?'tomorrow':'in '+up.left+' days'))+'</b> ('+fmtDate(up.due)+').</div>';
+  if(!d&&up&&tab==='home') h+='<div class="banner b-q" onclick="showTab(\'dash\')">🖨 '+cyDays()+'-day print due <b>'+(up.left===0?'today':(up.left===1?'tomorrow':'in '+up.left+' days'))+'</b> ('+fmtDate(up.due)+').</div>';
   return h;
 }
 
@@ -809,13 +809,14 @@ function renderDash(){
     '</div>';
 }
 
-/* ===== 60-DAY PRINT CYCLE ===== */
+/* ===== PRINT CYCLE (every N days, 90 unless changed in Settings) ===== */
 var autoRunning=false, periodErr='';
+function cyDays(){return (APP&&APP.cycle&&APP.cycle.days)||(APP&&APP.cycleDays)||90;}
 function periodBy(s){return (APP.cycle?APP.cycle.periods:[]).filter(function(p){return p.start===s;})[0];}
 function cycleCard(){
-  var c=APP.cycle, h='<div class="card"><h3>60-day print</h3>';
+  var c=APP.cycle, h='<div class="card"><h3>'+cyDays()+'-day print</h3>';
   if(!c){
-    return h+'<div style="font-size:15px;line-height:1.45;margin-bottom:12px">Choose the date your 60-day print cycle starts. Every 60 days you get a reminder here, and a print-ready PDF of those 60 days of flights is saved to your Google Drive.</div>'+
+    return h+'<div style="font-size:15px;line-height:1.45;margin-bottom:12px">Choose the date your '+cyDays()+'-day print cycle starts. Every '+cyDays()+' days you get a reminder here, and a print-ready PDF of those '+cyDays()+' days of flights is saved to your Google Drive.</div>'+
       '<button class="btn primary" style="width:100%" onclick="editCycle()">📅 Set start date</button></div>';
   }
   var ps=c.periods;
@@ -860,7 +861,7 @@ async function periodPdf(start){
   var d=await call('getPeriodPrintData',[start]);
   if(!d.pages.length) return null;
   var bytes=await makePdf(d);
-  return {d:d,bytes:bytes,name:'UAS-Logbook-60-day-'+fmtDate(d.start).replace(/\//g,'-')+'-to-'+fmtDate(d.end).replace(/\//g,'-')+'.pdf'};
+  return {d:d,bytes:bytes,name:'UAS-Logbook-'+cyDays()+'-day-'+fmtDate(d.start).replace(/\//g,'-')+'-to-'+fmtDate(d.end).replace(/\//g,'-')+'.pdf'};
 }
 async function periodToDrive(start){
   if(!online()){notify('You need signal for this.');return;}
@@ -886,11 +887,11 @@ async function periodDownload(start){
 }
 async function periodPrinted(start){
   var p=periodBy(start); if(!p) return;
-  if(!await sheetAsk({icon:'🖨',title:'Mark as printed?',msg:'The reminder goes away until the next 60 days are over.',
+  if(!await sheetAsk({icon:'🖨',title:'Mark as printed?',msg:'The reminder goes away until the next '+cyDays()+' days are over.',
     rows:[['Period',fmtDate(p.start)+' – '+fmtDate(p.end)],['Flights',String(p.flights)]],ok:'Mark printed'})) return;
   server('markPeriodPrinted',[start,p.hash],function(a){setApp(a);toast('Marked as printed');},'Saving…');
 }
-/* After a 60-day period ends, its PDF is made and saved to Drive automatically when the app opens. */
+/* After a print period ends, its PDF is made and saved to Drive automatically when the app opens. */
 async function autoPeriods(){
   if(autoRunning||!APP||!APP.cycle||!online()||typeof PDFLib==='undefined') return;
   var todo=APP.cycle.periods.filter(function(p){return p.complete&&p.flights>0&&(!p.file||p.file.stale);});
@@ -906,16 +907,42 @@ async function autoPeriods(){
   finally{autoRunning=false; if(screen==='tab') rerender();}
 }
 async function editCycle(){
-  var pin=await requirePin(APP.cycle?'Change the 60-day start date':'Set the 60-day start date','Enter your PIN to continue.');
+  var pin=await requirePin(APP.cycle?'Change the print start date':'Set the print start date','Enter your PIN to continue.');
   if(!pin) return;
   var back=tab, pick=APP.cycle?APP.cycle.start:today();
   screen='flow'; setNav(false); window.scrollTo(0,0);
-  $('#view').innerHTML='<div class="top"><h1>60-day start date</h1><div class="sub">You get a print reminder every 60 days from this date</div></div>'+
+  $('#view').innerHTML='<div class="top"><h1>Print start date</h1><div class="sub">You get a print reminder every '+cyDays()+' days from this date</div></div>'+
     '<div class="pad"><div id="calbox"></div><div class="note" id="cyn" style="margin-top:14px"></div></div>'+
     '<div class="foot"><button class="btn" id="cx">Cancel</button><button class="btn primary" id="cs">Save</button></div>';
-  mountCal($('#calbox'),pick,function(iso){pick=iso;$('#cyn').textContent='First print due '+fmtDate(addDaysC(iso,60))+', then every 60 days after that.';});
+  mountCal($('#calbox'),pick,function(iso){pick=iso;$('#cyn').textContent='First print due '+fmtDate(addDaysC(iso,cyDays()))+', then every '+cyDays()+' days after that.';});
   $('#cx').onclick=function(){showTab(back);};
   $('#cs').onclick=function(){server('setCycleStart',[pin,pick],function(a){setApp(a);showTab('dash');autoPeriods();},'Saving…');};
+}
+
+async function editCycleDays(){
+  var pin=await requirePin('Change the print interval','Enter your PIN to continue.');
+  if(!pin) return;
+  var back=tab, cur=cyDays(), opts=[30,45,60,90,120,180];
+  screen='flow'; setNav(false); window.scrollTo(0,0);
+  $('#view').innerHTML='<div class="top"><h1>Print interval</h1><div class="sub">How many days between prints</div></div>'+
+    '<div class="pad"><div class="card"><div class="chips" id="cyc">'+opts.map(function(n){return '<button class="chip'+(n===cur?' sel':'')+'" data-n="'+n+'">'+n+' days</button>';}).join('')+'</div>'+
+    '<div class="lbl2">Or type the number of days (7 to 365)</div>'+
+    '<input class="vin" id="cyi" type="text" inputmode="numeric" autocomplete="off" value="'+cur+'">'+
+    '<div class="note" id="cyn" style="margin-top:14px"></div></div></div>'+
+    '<div class="foot"><button class="btn" id="cx">Cancel</button><button class="btn primary" id="cs">Save</button></div>';
+  function val(){var n=parseInt($('#cyi').value,10);return (n>=7&&n<=365)?n:0;}
+  function note(){
+    var n=val(), c=APP.cycle;
+    $('#cyn').textContent=!n?'Enter a number from 7 to 365.':(c?'Prints will be due every '+n+' days, counted from your start date ('+fmtDate(c.start)+'). The period dates move to match. PDFs already saved in Drive stay there.':'Prints will be due every '+n+' days once you set the start date.');
+    Array.prototype.forEach.call(document.querySelectorAll('#cyc .chip'),function(b){b.classList.toggle('sel',+b.getAttribute('data-n')===n);});
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('#cyc .chip'),function(b){b.onclick=function(){$('#cyi').value=b.getAttribute('data-n');note();};});
+  $('#cyi').oninput=note; note();
+  $('#cx').onclick=function(){showTab(back);};
+  $('#cs').onclick=function(){
+    var n=val(); if(!n){notify('Enter a number of days from 7 to 365.');return;}
+    server('setCycleDays',[pin,n],function(a){setApp(a);toast('Print every '+n+' days');showTab(back);autoPeriods();},'Saving…');
+  };
 }
 
 /* ===== BACKUP ===== */
@@ -1739,9 +1766,11 @@ function renderSettings(){
     '<div class="k" style="margin-top:8px">When nobody touches the app for this long, it asks for your PIN. Works without signal.</div>'+
     '<div class="k" style="margin-top:10px">Forgot your PIN? Open the Apps Script editor, choose <b>resetPin</b> and tap Run. Then create a new PIN here.</div></div>';
 
-  h+='<div class="card"><h3>60-day print</h3><div style="font-size:15px;margin-bottom:10px">'+
+  h+='<div class="card"><h3>'+cyDays()+'-day print</h3><div style="font-size:15px;margin-bottom:10px">'+
     (c?'Cycle start date: <b>'+fmtDate(c.start)+'</b>':'Not set yet.')+'</div>'+
     '<button class="btn" style="width:100%" onclick="editCycle()">📅 '+(c?'Change start date':'Set start date')+'</button>'+
+    '<div style="font-size:15px;margin:14px 0 8px">Print every <b>'+cyDays()+' days</b></div>'+
+    '<button class="btn" style="width:100%" onclick="editCycleDays()">🗓 Change print interval 🔒</button>'+
     '<div class="lbl2">Email reminders</div>'+
     '<div style="font-size:15px;margin-bottom:6px">'+(rm.on?'✔ On · emails go to <b>'+esc(rm.email)+'</b>':'Off')+'</div>'+
     '<input class="vin" id="remail" type="email" inputmode="email" autocomplete="email" autocapitalize="off" placeholder="name@example.com" value="'+esc(rm.email)+'">'+
@@ -1779,7 +1808,7 @@ async function saveReminders(){
   if(!online()){notify('You need signal for this.');return;}
   var email=$('#remail').value.trim(), on=remOn===null?!!(APP.remind&&APP.remind.on):remOn;
   if(on&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){notify('Enter the email address the reminders go to.');return;}
-  if(on&&!APP.cycle){notify('Set the 60-day start date first, so the app knows when prints are due.',{icon:'📅'});return;}
+  if(on&&!APP.cycle){notify('Set the print start date first, so the app knows when prints are due.',{icon:'📅'});return;}
   var pin=await requirePin('Reminder settings','Enter your PIN to save.'); if(!pin) return;
   server('setReminders',[pin,email,on,location.origin+location.pathname],function(a){remOn=null;setApp(a);toast(on?'Reminders on':'Reminders off');},'Saving…');
 }
