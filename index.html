@@ -343,7 +343,7 @@ setTimeout(window.__fail,7000);
 
 <script>
 /* ===== PIECE 1 of 2 ===== */
-var APP_VERSION='21.0';
+var APP_VERSION='21.1';
 /* ===== sheet headers, in order ===== */
 var FIELDS = [
   {col:'B', label:'Date', type:'date'},
@@ -738,7 +738,7 @@ function renderHome(){
       kinds().map(function(k){
         return '<button class="bigbtn" data-kind="'+esc(k.id)+'" onclick="startFlow(\'log\',this.getAttribute(\'data-kind\'))"><span class="ico">'+iconHtml(k.icon,'🛫')+'</span><span>'+esc(k.name)+'</span></button>';
       }).join('')+
-      '<button class="bigbtn" onclick="startFlow(\'multi\')"><span class="ico">🔁</span><span>Log multiple flights<small>Same details · same date, or a date for each</small></span></button>'+
+      '<button class="bigbtn" onclick="startFlow(\'multi\')"><span class="ico">🔁</span><span>Log multiple flights<small>Same details · a time for each flight</small></span></button>'+
       '<div class="tools">'+
         '<button class="tool'+(ns.nf?' on':'')+'" onclick="newPageTool()"><span>📄</span>'+(ns.nf?'New page ✓':'New page')+'</button>'+
         '<button class="tool" onclick="showTab(\'logs\');toast(\'Tap a flight to edit or remove it\')"><span>✏️</span>Edit / undo 🔒</button>'+
@@ -1452,7 +1452,10 @@ function flowKind(){
   if(mode==='multi') return (mKind&&kindBy(mKind))||kinds()[0];
   return kindBy(curKind)||kinds()[0];
 }
-function flowMode(k,c){return (mode==='multi'&&c==='C')?'blank':colMode(k,c);}   // several flights at once: no time (each flight has its own)
+/* several flights at once: Local Time is asked once for each flight ('each') instead of once for all */
+function flowMode(k,c){var m=colMode(k,c);return (mode==='multi'&&c==='C'&&(m==='ask'||m==='list'))?'each':m;}
+function timeEach(){var k=flowKind();return mode==='multi'&&!!k&&flowMode(k,'C')==='each';}
+function flightTime(i){return i===1?(data.C||''):(data['C'+i]||'');}
 function fieldsBy(m){var k=flowKind();if(!k)return m==='ask'?FIELDS:[];return FIELDS.filter(function(f){return flowMode(k,f.col)===m;});}
 function activeFields(){
   var k=flowKind(); if(!k) return FIELDS;
@@ -1476,10 +1479,14 @@ function buildSteps(){
     steps.push({type:'choice',label:'Which kind of flights?',choices:kinds().map(function(k){return {v:k.id,label:k.name,icon:k.icon};}),tkey:'kind'});
     steps.push({type:'choice',label:'Same date for all flights?',choices:[{v:'yes',label:'Yes, same date for all'},{v:'no',label:'No, a date for each flight'}],tkey:'sameDate'});
   }
-  activeFields().forEach(function(f){steps.push(f);});
+  var each=(mode==='multi'&&data.sameDate==='no');
+  activeFields().forEach(function(f){if(!(each&&f.col==='B'))steps.push(f);});
   if(mode==='multi'){
-    for(var i=2;i<=count;i++){
-      if(data.sameDate==='no') steps.push({type:'date',label:'Flight '+i+' of '+count+' — Date',tkey:'B'+i,extra:true});
+    var te=timeEach(), dateF=FIELDS.filter(function(f){return f.col==='B';})[0];
+    for(var i=1;i<=count;i++){
+      var who='Flight '+i+' of '+count+' — ';
+      if(each) steps.push(i===1?Object.assign({},dateF,{label:who+'Date'}):{type:'date',label:who+'Date',tkey:'B'+i,extra:true});
+      if(te) steps.push({type:'time',label:who+'Local Time',tkey:i===1?'C':'C'+i,extra:true});
     }
   }
   steps.push({type:'review'});
@@ -1504,6 +1511,7 @@ function renderStep(){
   else if(k==='kind') val=mKind||'';
   else val=data[k]==null?'':data[k];
   if(s.type==='date'&&val===''&&s.tkey&&s.tkey.charAt(0)==='B') val=prevDate(s);
+  if(s.type==='time'&&val===''&&s.tkey&&/^C\d+$/.test(s.tkey)) val=data['C'+(parseInt(s.tkey.slice(1),10)-1)]||data.C||'';
   var total=steps.length-1;
   var pct=Math.round(idx/total*100);
   var input='';
@@ -1753,15 +1761,19 @@ function renderReview(){
   }
   h+='<div class="card">';
   fields.forEach(function(f){
+    if(mode==='multi'&&data.sameDate==='no'&&f.col==='B') return;     // shown with each flight below
     h+='<div class="row"><div><div class="k">'+esc(titleOf(f))+'</div>'+showVal(f,data[f.col])+'</div><button class="edit" onclick="editBy(\''+f.col+'\')">Edit</button></div>';
   });
   h+='</div>';
-  if(mode==='multi'&&data.sameDate==='no'){
-    h+='<div class="card"><h3>Date for each flight</h3>';
+  if(mode==='multi'&&(data.sameDate==='no'||timeEach())){
+    var dEach=data.sameDate==='no', tEach=timeEach();
+    h+='<div class="card"><h3>'+(dEach&&tEach?'Date and time of each flight':(dEach?'Date for each flight':'Time of each flight'))+'</h3>';
     for(var i=1;i<=count;i++){
-      var dk=i===1?'B':'B'+i;
-      h+='<div class="row"><div><div class="k">Flight '+i+'</div><span class="v">'+esc(fmtDate(flightDate(i)))+'</span></div>'+
-        '<button class="edit" onclick="editBy(\''+dk+'\')">Edit</button></div>';
+      var dk=i===1?'B':'B'+i, tk=i===1?'C':'C'+i, tv=flightTime(i);
+      h+='<div class="row"><div><div class="k">Flight '+i+'</div><span class="v">'+
+        [dEach?esc(fmtDate(flightDate(i))):'',tEach?(tv?esc(tv):'<span class="empty">no time</span>'):''].filter(Boolean).join(' · ')+'</span></div>'+
+        '<div style="display:flex;gap:6px">'+(dEach?'<button class="edit" onclick="editBy(\''+dk+'\')">Date</button>':'')+
+        (tEach?'<button class="edit" onclick="editBy(\''+tk+'\')">Time</button>':'')+'</div></div>';
     }
     h+='</div>';
   }
@@ -1778,11 +1790,11 @@ function buildFlights(){
   var k=flowKind(), base={};
   FIELDS.forEach(function(f){
     var m=k?flowMode(k,f.col):'ask';
-    base[f.col]= (m==='ask'||m==='list') ? (data[f.col]||'') : (m==='set' ? String(k.set[f.col]) : '');
+    base[f.col]= (m==='ask'||m==='list'||m==='each') ? (data[f.col]||'') : (m==='set' ? String(k.set[f.col]) : '');
   });
   var arr=[base];
   if(mode==='multi'){
-    for(var i=2;i<=count;i++){var o=Object.assign({},base);if(data.sameDate==='no'&&data['B'+i])o.B=data['B'+i];arr.push(o);}
+    for(var i=2;i<=count;i++){var o=Object.assign({},base);if(data.sameDate==='no'&&data['B'+i])o.B=data['B'+i];if(timeEach())o.C=data['C'+i]||'';arr.push(o);}
   }
   return arr;
 }
@@ -1836,7 +1848,7 @@ function showSaved(r,op){
 function again(copy){
   var keep = copy ? Object.assign({},data) : {};
   keep.B = keep.B || today();
-  Object.keys(keep).forEach(function(k){if(/^[TB]\d+$/.test(k))delete keep[k];});
+  Object.keys(keep).forEach(function(k){if(/^[TBC]\d+$/.test(k))delete keep[k];});
   if(mode==='multi') keep.sameDate=keep.sameDate||'yes';
   if(mode==='edit'){mode='log';curKind=kinds()[0].id;}
   data=keep; idx=0; editing=false; if(!copy) mKind=null;
