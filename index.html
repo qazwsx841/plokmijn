@@ -343,7 +343,7 @@ setTimeout(window.__fail,7000);
 
 <script>
 /* ===== PIECE 1 of 2 ===== */
-var APP_VERSION='20.0';
+var APP_VERSION='21.0';
 /* ===== sheet headers, in order ===== */
 var FIELDS = [
   {col:'B', label:'Date', type:'date'},
@@ -1042,8 +1042,46 @@ function backupCard(){
   if(b&&b.at) info='Last backup: <b>'+fmtAt(b.at)+'</b> · '+b.count+' flights'+(b.url?'<br><a href="'+esc(b.url)+'" target="_blank" rel="noopener" style="color:var(--brand)">Open backup folder in Drive</a>':'');
   else info='No backup yet.';
   return '<div class="card"><h3>Google Drive backup</h3><div style="font-size:15px;margin-bottom:10px">'+info+'</div>'+
-    '<div style="font-size:13px;color:var(--muted);margin-bottom:12px">A copy of the whole logbook is saved to Drive every night, but only when logs have been added or changed.</div>'+
+    '<div style="font-size:13px;color:var(--muted);margin-bottom:12px">A copy of the whole logbook is saved to Drive every night, but only when logs have been added or changed. Drive: UAS LOGS → UAS Logbook Backups → month folder (e.g. 12-2026).</div>'+
     '<button class="btn primary" style="width:100%" onclick="doBackup()">☁ Back up now</button></div>';
+}
+function keepTxt(n){return n?'Keep the newest '+n+' backups':'Keep all backups';}
+function backupSettingsCard(){
+  var b=APP.backup||{}, n=+(b.keep||0);
+  return '<div class="card"><h3>Google Drive backup</h3><div style="font-size:15px;margin-bottom:6px"><b>'+keepTxt(n)+'</b></div>'+
+    '<div class="k" style="margin-bottom:10px">'+(n?'When there are more than '+n+', the oldest go to the Drive bin (kept there for 30 days).':'Nothing is ever moved to the bin.')+
+    ' Backups are sorted into month folders, e.g. 12-2026, inside UAS LOGS → UAS Logbook Backups.</div>'+
+    (b.url?'<a class="btn" style="display:block;text-align:center;text-decoration:none;margin-bottom:10px" href="'+esc(b.url)+'" target="_blank" rel="noopener">📁 Open backup folder in Drive</a>':'')+
+    '<button class="btn" style="width:100%" onclick="editBackupKeep()">Change how many to keep 🔒</button></div>';
+}
+async function editBackupKeep(){
+  if(!online()){notify('You need signal for this.');return;}
+  if((APP.server||0)<23){notify('Paste Code.gs v23 in Apps Script and deploy a New version first.',{icon:'⚙️',title:'New Code.gs needed'});return;}
+  var pin=await requirePin('Backups to keep','Enter your PIN to continue.'); if(!pin) return;
+  var back=tab, cur=+((APP.backup||{}).keep||0), opts=[[0,'Keep all'],[30,'30'],[60,'60'],[90,'90'],[120,'120'],[180,'180']];
+  screen='flow'; setNav(false); window.scrollTo(0,0);
+  $('#view').innerHTML='<div class="top"><h1>Backups to keep</h1><div class="sub">How many backup copies stay in Google Drive</div></div>'+
+    '<div class="pad"><div class="card"><div class="chips" id="bkc">'+opts.map(function(x){return '<button class="chip" data-n="'+x[0]+'">'+x[1]+'</button>';}).join('')+'</div>'+
+    '<div class="lbl2">Or type a number (5 to 1000)</div>'+
+    '<input class="vin" id="bki" type="text" inputmode="numeric" autocomplete="off" placeholder="Keep all" value="'+(cur||'')+'">'+
+    '<div class="note" id="bkn" style="margin-top:14px"></div></div></div>'+
+    '<div class="foot"><button class="btn" id="cx">Cancel</button><button class="btn primary" id="cs">Save</button></div>';
+  function val(){var t=String($('#bki').value).trim(); if(!t) return 0; var n=parseInt(t,10); return (n>=5&&n<=1000&&/^\d+$/.test(t))?n:-1;}
+  function note(){
+    var n=val();
+    $('#bkn').textContent=n<0?'Enter a number from 5 to 1000, or tap Keep all.':(n===0?'Every backup is kept. Nothing is moved to the bin.':
+      'The newest '+n+' backups are kept. Older ones go to the Drive bin'+(cur===0||n<cur?', starting as soon as you save':'')+'.');
+    Array.prototype.forEach.call(document.querySelectorAll('#bkc .chip'),function(b){b.classList.toggle('sel',+b.getAttribute('data-n')===(n<0?-9:n));});
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('#bkc .chip'),function(b){b.onclick=function(){var x=+b.getAttribute('data-n');$('#bki').value=x||'';note();};});
+  $('#bki').oninput=note; note();
+  $('#cx').onclick=function(){showTab(back);};
+  $('#cs').onclick=async function(){
+    var n=val(); if(n<0){notify('Enter a number from 5 to 1000, or tap Keep all.');return;}
+    if(n&&(cur===0||n<cur)&&!await sheetAsk({icon:'🗑',title:'Keep only '+n+' backups?',msg:'Any backups older than the newest '+n+' go to the Drive bin now. Drive empties the bin after 30 days.',
+      rows:[['Keep',String(n)]],ok:'Save',danger:true})) return;
+    server('setBackupKeep',[pin,n],function(a){setApp(a);showTab(back);toast(keepTxt(n)+(a.binned?' · '+a.binned+' moved to the bin':''));},'Saving…');
+  };
 }
 function doBackup(){
   if(!online()){notify('You need signal for this.');return;}
@@ -1894,6 +1932,8 @@ function renderSettings(){
     '<button class="btn" style="width:100%" onclick="editCycleDays()">🗓 Change print interval 🔒</button>'+
     remindHtml(rm,c)+'</div>';
 
+  h+=backupSettingsCard();
+
   h+='<div class="card"><h3>Look</h3><div class="lbl2" style="margin-top:0">Theme</div><div class="chips" style="margin-top:4px">'+
     [['auto','Auto (phone)'],['light','Light'],['dark','Dark']].map(function(x){return '<button class="chip'+(pf.theme===x[0]?' sel':'')+'" onclick="setPref(\'theme\',\''+x[0]+'\');rerender()">'+x[1]+'</button>';}).join('')+'</div>'+
     '<div class="lbl2">Colour</div><div class="swrow">'+Object.keys(ACCENTS).map(function(k){
@@ -2001,15 +2041,19 @@ async function disconnect(){
   lsDel(CK); lsDel(AK); lsDel(PK); lsDel(LK); APP=null; keyBad='';
   renderSetup();
 }
-function valEditor(f,v){
+function valEditor(f,v,typing){
   v=(v==null)?'':String(v);
   if(f.col==='D'||f.col==='H'){
     var opts=(f.col==='D'?(APP.types||[]):(APP.rules||[])).slice(); if(v&&opts.indexOf(v)<0) opts.unshift(v);
     return '<select class="vin" data-v="'+f.col+'"><option value="">Choose…</option>'+opts.map(function(o){return '<option'+(o===v?' selected':'')+'>'+esc(o)+'</option>';}).join('')+'</select>';
   }
   if(f.col==='F'){
-    return '<input class="vin" data-v="F" type="text" list="pilotlist" autocapitalize="characters" autocomplete="off" value="'+esc(v)+'">'+
-      '<datalist id="pilotlist">'+(APP.pilots||[]).map(function(p){return '<option value="'+esc(p)+'">';}).join('')+'</datalist>';
+    var pl=(APP.pilots||[]).slice();
+    if(typing||(v&&pl.indexOf(v)<0&&!pl.length)) return '<input class="vin caps" data-v="F" type="text" autocapitalize="characters" autocomplete="off" placeholder="Type the name" value="'+esc(v)+'">'+
+      (pl.length?'<button class="chip" data-pback="1" style="margin:-2px 0 10px">Back to the list</button>':'');
+    if(v&&pl.indexOf(v)<0) pl.unshift(v);
+    return '<select class="vin" data-v="F"><option value="">Choose…</option>'+pl.map(function(o){return '<option'+(o===v?' selected':'')+'>'+esc(o)+'</option>';}).join('')+
+      '<option value="__other">Other (type a name)…</option></select>';
   }
   if(f.type==='hours'){
     return '<div style="display:flex;gap:8px;align-items:center"><input class="vin" data-v="'+f.col+'" type="text" inputmode="decimal" autocomplete="off" value="'+esc(v)+'" style="flex:1"><button class="chip" data-q="'+f.col+'" style="margin-bottom:8px">0.33</button></div>';
@@ -2100,6 +2144,7 @@ async function editKind(id){
   var k=src?{id:src.id,name:src.name,icon:src.icon||'🛫',set:Object.assign({},src.set||{}),lists:JSON.parse(JSON.stringify(src.lists||{}))}:{id:'k'+uid(),name:'',icon:'#quad',set:{},lists:{}};
   function getL(id){var c=id.slice(2), f=FIELDS.filter(function(x){return x.col===c;})[0]; k.lists[c]=k.lists[c]||[]; return {arr:k.lists[c],hours:f.type==='hours',caps:f.type==='caps'||c==='E'};}
   var modes={}; FIELDS.forEach(function(f){modes[f.col]=src?colMode(src,f.col):'ask';});
+  var pTyping=false;
   var def=DEFAULT_KINDS.filter(function(d){return d.id===k.id;})[0];
   screen='flow'; setNav(false); window.scrollTo(0,0);
   function draw(){
@@ -2114,7 +2159,7 @@ async function editKind(id){
       h+='<div class="colrow"><span class="lbl">'+esc(f.label)+'</span><div class="seg">'+ms.map(function(m){
         return '<button data-col="'+f.col+'" data-m="'+m+'" class="'+(modes[f.col]===m?'on ':'')+({blank:'b',set:'s',list:'l'}[m]||'')+'">'+({ask:'Ask',list:'List',set:'Set',blank:'Blank'})[m]+'</button>';
       }).join('')+'</div></div>';
-      if(modes[f.col]==='set') h+=valEditor(f,k.set[f.col]);
+      if(modes[f.col]==='set') h+=valEditor(f,k.set[f.col],f.col==='F'&&pTyping);
       if(modes[f.col]==='list') h+=lsEd('k_'+f.col,k.lists[f.col]||[],{hours:f.type==='hours',caps:f.type==='caps'||f.col==='E',ph:f.type==='hours'?'Add hours, e.g. 0.5':'Add a value'});
     });
     h+='<div class="k" style="margin-top:10px">'+sel+' of '+FIELDS.length+' columns selected.</div>'+
@@ -2133,9 +2178,15 @@ async function editKind(id){
     };});
     lsWire(getL,draw);
     [].forEach.call(document.querySelectorAll('.vin[data-v]'),function(el){
-      var ev=function(){var c=el.getAttribute('data-v');k.set[c]=(c==='E')?el.value.toUpperCase():el.value;};
+      var ev=function(){
+        var c=el.getAttribute('data-v');
+        if(c==='F'&&el.tagName==='SELECT'&&el.value==='__other'){pTyping=true;k.set.F='';draw();var t=document.querySelector('.vin[data-v="F"]');if(t)t.focus();return;}
+        if(c==='F'&&el.tagName==='INPUT'){var p=el.selectionStart;el.value=el.value.toUpperCase();try{el.setSelectionRange(p,p);}catch(x){}}
+        k.set[c]=(c==='E'||c==='F')?el.value.toUpperCase():el.value;
+      };
       el.addEventListener('input',ev); el.addEventListener('change',ev);
     });
+    [].forEach.call(document.querySelectorAll('[data-pback]'),function(b){b.onclick=function(){pTyping=false;k.set.F=(APP.pilots||[])[0]||'';draw();};});
     [].forEach.call(document.querySelectorAll('[data-q]'),function(b){b.onclick=function(){k.set[b.getAttribute('data-q')]='0.33';draw();};});
     $('#kall').onclick=function(){FIELDS.forEach(function(f){modes[f.col]='ask';});draw();};
     if($('#kdef')) $('#kdef').onclick=function(){FIELDS.forEach(function(f){modes[f.col]=def.skip.indexOf(f.col)>=0?'blank':'ask';});k.name=def.name;k.icon=def.icon;draw();};
@@ -2182,7 +2233,7 @@ async function discardOp(id){
   qSave(qLoad().filter(function(x){return x.id!==id;})); qErr=''; rerender(); toast('Discarded');
 }
 /* ===== PRINT TAB ===== */
-function pickPage(p){selPage=p;drawPlist();}
+function pickPage(p){selPage=p;printNote={at:0};var d=$('#dl');if(d)d.innerHTML='';drawPlist();prefetchPrint();}
 function drawPlist(){
   var all=APP.pages.filter(function(p){return p.used>0;});
   var html='<div class="prow'+(selPage===0?' sel':'')+'" onclick="pickPage(0)"><b>All pages</b> <span class="k">('+all.length+' with logs)</span></div>';
@@ -2199,8 +2250,9 @@ function renderPrintTab(){
     '<button class="bigbtn" onclick="doPdf()"><span class="ico">📄</span><span>Download PDF<small>One landscape PDF</small></span></button>'+
     '<button class="bigbtn" onclick="doXlsx()"><span class="ico">📊</span><span>Download Excel<small>Whole logbook (.xlsx)</small></span></button>'+
     '<a class="bigbtn" '+sheetAttrs()+'><span class="ico">📗</span><span>Open sheet<small>Opens in the Google Sheets app</small></span></a>'+
-    '<div id="dl"></div></div>';
+    '<div id="dl">'+(printNote.at>Date.now()-180000&&printNote.page===selPage?printNote.html:'')+'</div></div>';
   drawPlist();
+  prefetchPrint();
 }
 function b64ToBytes(b64){var bin=atob(b64),a=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);return a;}
 function bytesToB64(u8){var s='';for(var i=0;i<u8.length;i+=0x8000)s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));return btoa(s);}
@@ -2339,7 +2391,53 @@ function showResult(res,kind,primaryLabel){
 function markAfter(kind){
   call('markPages',[selPage,kind]).then(function(a){setApp(a);}).catch(function(){});
 }
-async function doPrintPdf(){var r=await buildPdf();if(r)showResult(r,'printed','🖨 Open to print');}
+/* Print opens straight away: as soon as the Print tab is open (or another page is picked) the PDF is made
+ * in the background, so tapping Print only has to open it. Android only opens it during the tap itself,
+ * so if the PDF is still being made and takes longer than a few seconds, a button to open it is shown instead. */
+var pdfPre={key:'',p:null,res:null}, printNote={at:0};
+function strHash(t){var h=5381;for(var i=0;i<t.length;i++)h=((h<<5)+h+t.charCodeAt(i))|0;return (h>>>0).toString(36);}
+function printKey(){return selPage+'|'+strHash(JSON.stringify([APP.logs,APP.name,APP.license,APP.pages&&APP.pages.length]));}
+function pdfFromData(d){
+  return makePdf(d).then(function(bytes){
+    return {name:d.pages.length===1?'UAS-Logbook-Page-'+d.pages[0].no+'.pdf':'UAS-Logbook-All-Pages.pdf',blob:new Blob([bytes],{type:'application/pdf'})};
+  });
+}
+function prefetchPrint(){
+  try{
+    if(!APP||typeof PDFLib==='undefined'||!online()||!targets().length) return;
+    var k=printKey();
+    if(pdfPre.key===k&&(pdfPre.res||pdfPre.p)) return;
+    var sp=selPage, me={key:k,p:null,res:null};
+    me.p=call('getPrintData',[sp]).then(pdfFromData);
+    me.p.then(function(r){me.res=r;},function(){if(pdfPre===me)pdfPre={key:'',p:null,res:null};});
+    pdfPre=me;
+  }catch(e){}
+}
+function openPrint(res){
+  var url=URL.createObjectURL(res.blob);
+  var a=document.createElement('a');
+  a.href=url; a.target='_blank'; a.style.display='none';
+  document.body.appendChild(a); a.click();
+  setTimeout(function(){document.body.removeChild(a);},500);
+  printNote={at:Date.now(),page:selPage,html:'<div class="note okn">🖨 Opened '+esc(res.name)+' to print. <a href="'+url+'" target="_blank" style="color:inherit">Didn\u2019t open? Tap here</a> · <a href="'+url+'" download="'+esc(res.name)+'" style="color:inherit" onclick="markAfter(\'exported\')">Download instead</a></div>'};
+  var d=$('#dl'); if(d) d.innerHTML=printNote.html;
+  markAfter('printed');
+  buzz([12,30,12]);
+}
+async function doPrintPdf(){
+  var k=printKey();
+  if(pdfPre.key===k&&pdfPre.res){openPrint(pdfPre.res);return;}      // ready: opens during the tap
+  var t0=Date.now(), r=null;
+  if(pdfPre.key===k&&pdfPre.p){
+    busy(true,'Preparing PDF…');
+    try{r=await pdfPre.p;}catch(e){r=null;}
+    busy(false);
+  }
+  if(!r) r=await buildPdf();
+  if(!r) return;
+  if(Date.now()-t0<4000) openPrint(r);                                 // still counts as the tap on Android
+  else showResult(r,'printed','🖨 Open to print');
+}
 function instantDownload(res){
   var url=URL.createObjectURL(res.blob);
   var a=document.createElement('a');
