@@ -351,7 +351,7 @@ setTimeout(window.__fail,7000);
 
 <script>
 /* ===== PIECE 1 of 2 ===== */
-var APP_VERSION='22.2';
+var APP_VERSION='22.3';
 /* ===== sheet headers, in order ===== */
 var FIELDS = [
   {col:'B', label:'Date', type:'date'},
@@ -2690,6 +2690,8 @@ function regSW(){
   if(!('serviceWorker' in navigator)) return;
   if(location.protocol!=='https:'&&location.hostname!=='localhost') return;
   navigator.serviceWorker.register('sw.js').catch(function(){});
+  /* ask Chrome to keep the app's data on this phone (link, key, unsent flights) even when the phone is low on space */
+  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persisted().then(function(p){if(!p)return navigator.storage.persist();}).catch(function(){});}catch(e){}
 }
 function updBar(html,bad){
   var b=$('#updbar'); b.innerHTML=html; b.classList.toggle('bad',!!bad); b.classList.remove('hidden');
