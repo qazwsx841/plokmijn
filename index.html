@@ -98,6 +98,9 @@
   .btn.skip{color:var(--muted)}
   .btn.danger{color:var(--danger)}
   .row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--line)}
+  .krow{touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;background:var(--card);padding:14px 4px;position:relative}
+  .krow.drag{z-index:5;cursor:grabbing;border-radius:12px;border-bottom-color:transparent;box-shadow:0 10px 28px rgba(0,0,0,.35);outline:2px solid var(--brand)}
+  .kgrip{font-size:22px;line-height:1;color:var(--muted);padding:2px 6px}
   .row:last-child{border-bottom:0}
   .row .k,.k{font-size:13px;color:var(--muted)}
   .row .v{font-size:17px;font-weight:600;word-break:break-word}
@@ -347,7 +350,7 @@ setTimeout(window.__fail,7000);
 
 <script>
 /* ===== PIECE 1 of 2 ===== */
-var APP_VERSION='22.0';
+var APP_VERSION='22.1';
 /* ===== sheet headers, in order ===== */
 var FIELDS = [
   {col:'B', label:'Date', type:'date'},
@@ -679,7 +682,7 @@ function setNav(on){
   });
 }
 document.querySelectorAll('#tabs button').forEach(function(b){b.onclick=function(){showTab(b.getAttribute('data-t'));};});
-function showTab(t,keep){
+function showTab(t,keep){if(!keep)kArr=null;
   tab=t; screen='tab'; setNav(true); if(!keep) window.scrollTo(0,0);
   if(t==='home') renderHome();
   else if(t==='dash') renderDash();
@@ -1926,6 +1929,51 @@ async function removeLog(l){
 }
 
 /* ===== SETTINGS ===== */
+/* arranging the flight types: kArr = the type ids in the new order while you arrange them (null = not arranging) */
+var kArr=null;
+/* drag a flight type up or down: the row follows your finger, the others make room */
+function kDragInit(){
+  var box=$('#karr'); if(!box) return;
+  [].forEach.call(box.querySelectorAll('.krow'),function(row){
+    row.addEventListener('pointerdown',function(e){
+      if(e.button>0) return;
+      e.preventDefault();
+      try{row.setPointerCapture(e.pointerId);}catch(x){}
+      var y0=e.clientY, last=e.clientY;
+      row.classList.add('drag');
+      function place(){
+        var dy=last-y0, prev=row.previousElementSibling, next=row.nextElementSibling;
+        if(next&&dy>next.offsetHeight/2){box.insertBefore(next,row);y0+=next.offsetHeight;}
+        else if(prev&&dy<-prev.offsetHeight/2){box.insertBefore(row,prev);y0-=prev.offsetHeight;}
+        row.style.transform='translateY('+(last-y0)+'px)';
+      }
+      function mv(ev){
+        last=ev.clientY;
+        var edge=70, s=0;                                     /* near the top or bottom of the screen: scroll */
+        if(last<edge) s=-Math.min(14,edge-last); else if(last>innerHeight-edge-60) s=Math.min(14,last-(innerHeight-edge-60));
+        if(s){var b=scrollY;scrollBy(0,s);y0-=(scrollY-b);}
+        place();
+      }
+      function up(){
+        row.removeEventListener('pointermove',mv); row.removeEventListener('pointerup',up); row.removeEventListener('pointercancel',up);
+        row.classList.remove('drag'); row.style.transform='';
+        kArr=[].map.call(box.querySelectorAll('.krow'),function(r){return r.getAttribute('data-id');});
+      }
+      row.addEventListener('pointermove',mv); row.addEventListener('pointerup',up); row.addEventListener('pointercancel',up);
+    });
+  });
+}
+async function kSaveOrder(){
+  if(!kArr) return;
+  var same=kinds().map(function(k){return k.id;}).join('|')===kArr.join('|');
+  if(same){kArr=null;rerender();return;}
+  if(!online()){notify('You need signal to change the order of the flight types.');return;}
+  var pin=await requirePin('Save the new order?','Enter your PIN to change the order of the flight types.');
+  if(!pin) return;
+  var list=kArr.map(kindBy).filter(Boolean);
+  kinds().forEach(function(k){if(kArr.indexOf(k.id)<0) list.push(k);});   // a type added on another phone meanwhile goes last
+  server('setFlightTypes',[pin,list],function(a){kArr=null;setApp(a);toast('Order saved');},'Saving…');
+}
 function renderSettings(){
   var ns=nextSlot(), n=APP.next, q=qLoad(), qf=qFlights(), c=APP.cycle;
   var h='<div class="top"><h1>Settings</h1><div class="sub">Pages, uploads, PIN, print cycle and names</div></div><div class="pad">'+banners();
@@ -1950,13 +1998,25 @@ function renderSettings(){
   h+='</div>';
 
   h+='<div class="card"><h3>Flight types</h3>';
+  if(kArr){
+    h+='<div class="k" style="margin-bottom:6px">Hold a flight type and drag it up or down. Home shows the buttons in this order.</div><div id="karr">';
+    kArr.forEach(function(id){
+      var k=kindBy(id); if(!k) return;
+      h+='<div class="row krow" data-id="'+esc(id)+'"><span class="v" style="font-size:16px">'+(k.icon?iconHtml(k.icon)+' ':'')+esc(k.name)+'</span><span class="kgrip" aria-hidden="true">☰</span></div>';
+    });
+    h+='</div>';
+    h+='<div style="display:flex;gap:8px;margin-top:10px"><button class="btn" style="flex:1" onclick="kArr=null;rerender()">Cancel</button>'+
+      '<button class="btn primary" style="flex:1" onclick="kSaveOrder()">Save order</button></div></div>';
+  } else {
   kinds().forEach(function(k){
     h+='<div class="row"><div><span class="v" style="font-size:16px">'+(k.icon?iconHtml(k.icon)+' ':'')+esc(k.name)+'</span><div class="k">'+
       (FIELDS.length-countMode(k,'blank'))+' of '+FIELDS.length+' columns selected</div></div>'+
       '<button class="edit" data-kind="'+esc(k.id)+'" onclick="editKind(this.getAttribute(\'data-kind\'))">Change</button></div>';
   });
   h+='<button class="btn" style="width:100%;margin-top:10px" onclick="editKind(null)">＋ Add a flight type</button>'+
-    '<div class="k" style="margin-top:8px">Each type is a button on Home. “Log multiple flights” lets you pick one of these types. Changes need your PIN.</div></div>';
+    (kinds().length>1?'<button class="btn" style="width:100%;margin-top:8px" onclick="kArr=kinds().map(function(k){return k.id;});rerender()">↕ Arrange flight types</button>':'')+
+    '<div class="k" style="margin-top:8px">Each type is a button on Home, in this order. “Log multiple flights” lets you pick one of these types. Changes need your PIN.</div></div>';
+  }
 
   var pf=prefs(), rm=APP.remind||{email:'',on:false};
   h+='<div class="card"><h3>PIN and lock</h3><div style="font-size:15px;margin-bottom:10px">'+(APP.hasPin?'Your PIN is set.':'No PIN yet.')+
@@ -1998,6 +2058,7 @@ function renderSettings(){
     '<button class="btn" style="width:100%;margin-top:10px" onclick="checkUpdate(true)">Check for update</button></div>';
   h+='</div>';
   $('#view').innerHTML=h;
+  if(kArr) kDragInit();
 }
 /* ===== print reminders: which days, what time, email, Google Calendar ===== */
 var REM_WHEN=[['d7','7 days before'],['d3','3 days before'],['d1','1 day before'],['d0','On the day'],['over','Every 3 days when overdue']];
