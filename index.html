@@ -279,6 +279,10 @@
   .fbtn{flex:none;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:12px 14px;font-size:15px;font-weight:700}
   .fbtn.on{border-color:var(--brand);background:var(--soft);color:var(--hi)}
   .lsum{font-size:14px;color:var(--muted);margin:2px 0 6px}
+  .sortrow{display:flex;align-items:center;gap:8px;margin:2px 0 6px;font-size:14px;color:var(--muted);font-weight:600}
+  .sortrow select{flex:1;margin:0;padding:10px 12px;font-size:15px;border-radius:12px}
+  .log .pgtag{font-size:12px;color:var(--muted);font-weight:600;margin-left:6px}
+  .log .at{font-size:12px;color:var(--muted);margin-top:4px}
   .segs{display:flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:8px}
   .segs button{flex:1;border:0;background:var(--card);padding:10px 4px;font-size:14px;font-weight:700;color:var(--muted)}
   .segs button+button{border-left:1px solid var(--line)}
@@ -343,7 +347,7 @@ setTimeout(window.__fail,7000);
 
 <script>
 /* ===== PIECE 1 of 2 ===== */
-var APP_VERSION='21.1';
+var APP_VERSION='22.0';
 /* ===== sheet headers, in order ===== */
 var FIELDS = [
   {col:'B', label:'Date', type:'date'},
@@ -446,6 +450,8 @@ var MN=['January','February','March','April','May','June','July','August','Septe
 var curKind=null, repeating=false;
 var APP=null, tab='home', screen='tab', mode='log', idx=0, steps=[], data={}, count=2, mKind=null, editing=false;
 var selPage=0, logPage=0, logQuery='', editLog=null, editPin=null, lastResult=null;
+var SORTS=[['new','Date: newest first'],['old','Date: oldest first'],['numDesc','Flight number #: highest first'],['numAsc','Flight number #: logbook order'],['recent','Recently added or edited']];
+var logSort=(function(){try{var v=localStorage.getItem('uas_logsort');return SORTS.some(function(x){return x[0]===v;})?v:'new';}catch(e){return 'new';}})();
 
 /* ===== helpers ===== */
 function $(s){return document.querySelector(s);}
@@ -1162,11 +1168,13 @@ function hrsTags(arr){
   return t.length?'<div class="t">'+t.join('')+'</div>':'';
 }
 function isInstr(h){return [2,3,4,5].some(function(i){return h[i]!==null&&h[i]!==undefined&&h[i]!=='';});}
-function logCard(l,act){
+function logCard(l,act,o){
+  o=o||{};
   return '<div class="log'+(act?' tap':'')+'"'+(act?' data-pg="'+l.page+'" data-i="'+l.i+'"':'')+' style="border-left-color:'+typeColor(l.type)+'">'+
-    '<div class="h"><span>#'+esc(l.no)+' · '+esc(l.dateDisp)+(l.time?' · '+esc(l.time):'')+(isInstr(l.hrs)?'<span class="itag">🎓 Instructor</span>':'')+'</span><span>'+esc(l.rules||'')+'</span></div>'+
+    '<div class="h"><span>#'+esc(l.no)+' · '+esc(l.dateDisp)+(l.time?' · '+esc(l.time):'')+(o.page?'<span class="pgtag">Page '+l.page+'</span>':'')+(isInstr(l.hrs)?'<span class="itag">🎓 Instructor</span>':'')+'</span><span>'+esc(l.rules||'')+'</span></div>'+
     '<div class="s">'+typePill(l.type)+(l.type?' ':'')+[l.reg,l.pilot].filter(String).map(esc).join(' · ')+'</div>'+
     (l.remarks?'<div class="s">'+esc(l.remarks)+'</div>':'')+hrsTags(l.hrs)+
+    (o.at?'<div class="at">'+(l.at?'Added or edited '+esc(fmtAt(l.at)):'Added before this was recorded')+'</div>':'')+
     (act?'<div class="acts"><button class="edit" data-act="edit">✏️ Edit</button><button class="edit danger" data-act="rm">🗑 Remove</button></div>':'')+
   '</div>';
 }
@@ -1195,8 +1203,11 @@ function renderLogs(){
     '<div class="top"><h1>Logs</h1><div class="sub">'+APP.total+' flights on '+APP.pages.length+' page'+(APP.pages.length===1?'':'s')+' · tap a flight to edit or remove it (PIN)</div></div>'+
     '<div class="pad">'+banners()+'<div class="fbar"><input class="search" id="q" type="search" placeholder="Search registration, pilot, remarks…" value="'+esc(logQuery)+'">'+
     '<button class="fbtn'+(n||lfOpen?' on':'')+'" onclick="lfOpen=!lfOpen;renderLogs()">⚙ Filter'+(n?' ('+n+')':'')+'</button></div>'+panel+
-    '<div class="chips" style="margin:0 0 4px">'+chips+'</div><div class="lsum" id="lsum"></div><div id="loglist"></div></div>';
+    '<div class="chips" style="margin:0 0 4px">'+chips+'</div>'+
+    '<div class="sortrow"><span>Sort</span><select class="vin" id="lsort">'+SORTS.map(function(x){return '<option value="'+x[0]+'"'+(x[0]===logSort?' selected':'')+'>'+x[1]+'</option>';}).join('')+'</select></div>'+
+    '<div class="lsum" id="lsum"></div><div id="loglist"></div></div>';
   $('#q').addEventListener('input',function(){logQuery=this.value;drawLogs();});
+  $('#lsort').onchange=function(){logSort=this.value;try{localStorage.setItem('uas_logsort',logSort);}catch(e){}drawLogs();};
   if($('#freg')) $('#freg').onchange=function(){setLF('reg',this.value);};
   if($('#fpil')) $('#fpil').onchange=function(){setLF('pilot',this.value);};
   $('#loglist').addEventListener('click',onLogTap);
@@ -1225,20 +1236,39 @@ function drawLogs(){
     html+='<div class="pghead"><b>Waiting to upload</b><span class="bdg stale">'+qf.length+'</span></div>'+
       qf.slice().reverse().map(function(x){return queuedCard(x.f);}).join('');
   }
-  APP.pages.forEach(function(p){
-    if(logPage&&p.page!==logPage) return;
-    var items=APP.logs.filter(function(l){
-      if(l.page!==p.page||!lfMatch(l)) return false;
-      if(!q) return true;
-      return [l.no,l.dateDisp,l.type,l.reg,l.pilot,l.remarks,l.rules].join(' ').toLowerCase().indexOf(q)>=0;
+  var match=function(l){
+    if((logPage&&l.page!==logPage)||!lfMatch(l)) return false;
+    if(!q) return true;
+    return [l.no,l.dateDisp,l.type,l.reg,l.pilot,l.remarks,l.rules].join(' ').toLowerCase().indexOf(q)>=0;
+  };
+  if(logSort==='numDesc'||logSort==='numAsc'){            // logbook order, grouped by page
+    var pgs=APP.pages.slice(); if(logSort==='numDesc') pgs.reverse();
+    pgs.forEach(function(p){
+      var items=APP.logs.filter(function(l){return l.page===p.page&&match(l);});
+      if(!items.length) return;
+      cnt+=items.length; items.forEach(function(l){mins+=l.mins;});
+      if(logSort==='numDesc') items=items.slice().reverse();
+      html+='<div class="pghead"><b>Page '+p.page+'</b><span class="k">'+p.used+'/'+APP.perPage+'</span>'+badges(p)+'</div>'+
+        items.map(function(l){return logCard(l,true);}).join('');
     });
-    if(!items.length) return;
-    cnt+=items.length; items.forEach(function(l){mins+=l.mins;});
-    html+='<div class="pghead"><b>Page '+p.page+'</b><span class="k">'+p.used+'/'+APP.perPage+'</span>'+badges(p)+'</div>'+
-      items.slice().reverse().map(function(l){return logCard(l,true);}).join('');
-  });
+  } else {                                                  // one list across all pages
+    var items=APP.logs.filter(match);
+    cnt=items.length; items.forEach(function(l){mins+=l.mins;});
+    items=sortLogs(items,logSort);
+    if(logSort==='recent'&&(APP.server||0)<25) html+='<div class="note" style="margin:6px 0">Recently added or edited needs Code.gs v25. Until then this shows the highest flight numbers first.</div>';
+    html+=items.map(function(l){return logCard(l,true,{page:APP.pages.length>1&&!logPage,at:logSort==='recent'});}).join('');
+  }
   $('#loglist').innerHTML=html||'<div style="color:var(--muted);padding:12px 0">Nothing found.</div>';
   $('#lsum').textContent=(q||lfCount()||logPage)?(cnt?plural(cnt,'flight')+' · '+fmtMin(mins):''):'';
+}
+/* sort keys: date (then local time, then flight number); "recent" = when the flight was added or last edited */
+function sortLogs(list,how){
+  var a=list.slice();
+  var dk=function(l){return (l.date||'')+'|'+(l.time||'')+'|'+('00000'+l.no).slice(-6);};
+  if(how==='old') a.sort(function(x,y){return dk(x)<dk(y)?-1:dk(x)>dk(y)?1:0;});
+  else if(how==='recent') a.sort(function(x,y){var p=x.at||'', r=y.at||''; if(p!==r) return p<r?1:-1; return y.no-x.no;});
+  else a.sort(function(x,y){if(!x.date!==!y.date) return x.date?-1:1; return dk(x)<dk(y)?1:dk(x)>dk(y)?-1:0;});
+  return a;
 }
 function findLog(pg,i){return APP.logs.filter(function(l){return l.page===pg&&l.i===i;})[0];}
 function onLogTap(e){
@@ -2291,9 +2321,11 @@ async function makePdf(d){
   var L=PDFLib, doc=await L.PDFDocument.create();
   var F=await doc.embedFont(L.StandardFonts.Helvetica), FB=await doc.embedFont(L.StandardFonts.HelveticaBold);
   var W=841.89, H=595.28, M=20, CW=W-2*M, CH=H-2*M;
-  var NC=d.widths.length;                                    // printed columns B–U
-  var tw=d.widths.reduce(function(a,b){return a+b;},0), xs=[M];
-  d.widths.forEach(function(w){xs.push(xs[xs.length-1]+w/tw*CW);});
+  var K=(d.noWidth&&d.pages[0]&&d.pages[0].nos)?1:0;       // 1 = the "#" column is printed first (Code.gs v25)
+  var widths=K?[d.noWidth].concat(d.widths):d.widths;
+  var NC=widths.length;                                      // printed columns (#,) B–U
+  var tw=widths.reduce(function(a,b){return a+b;},0), xs=[M];
+  widths.forEach(function(w){xs.push(xs[xs.length-1]+w/tw*CW);});
   function clean(x){return String(x==null?'':x).replace(/\s*\n\s*/g,' ').replace(/[^\x20-\x7E\xA0-\xFF]/g,'').trim();}
   var blk=L.rgb(0,0,0), head=L.rgb(.9,.9,.9), zebra=L.rgb(.955,.955,.955), wht=L.rgb(1,1,1), band=L.rgb(.937,.937,.937), grey=L.rgb(.35,.35,.35);
   var NR=(d.pages[0]&&d.pages[0].rows.length)||20;
@@ -2339,38 +2371,40 @@ async function makePdf(d){
     pg.drawRectangle({x:M,y:H-top-topH,width:CW,height:topH,color:band});
     cell(t,TITLE,1,NC,'U.A.S. Logbook',{bold:1,size:15});
     t+=TITLE;
-    cell(t,NAMEH,1,2,'Name:',{bold:1,size:10.5,align:'left'});
-    cell(t+2,NAMEH-4,3,5,pName,{bw:.8,fill:wht,bold:1,size:11,min:7});
-    cell(t,NAMEH,6,6,'Licence Number:',{bold:1,size:10.5,align:'right'});
-    cell(t+2,NAMEH-4,7,10,pLic,{bw:.8,fill:wht,bold:1,size:11,min:7});
+    cell(t,NAMEH,1,2+K,'Name:',{bold:1,size:10.5,align:'left'});
+    cell(t+2,NAMEH-4,3+K,5+K,pName,{bw:.8,fill:wht,bold:1,size:11,min:7});
+    cell(t,NAMEH,6+K,6+K,'Licence Number:',{bold:1,size:10.5,align:'right'});
+    cell(t+2,NAMEH-4,7+K,10+K,pLic,{bw:.8,fill:wht,bold:1,size:11,min:7});
     t+=NAMEH;
-    cell(t,SIGH,1,2,'Signature:',{bold:1,size:10.5,align:'left'});
-    cell(t+2,SIGH-4,3,6,'',{bw:.8,fill:wht});
+    cell(t,SIGH,1,2+K,'Signature:',{bold:1,size:10.5,align:'left'});
+    cell(t+2,SIGH-4,3+K,6+K,'',{bw:.8,fill:wht});
     t+=SIGH+GAP1;
     /* header: two rows */
     var hb={fill:head,bw:.9,bold:1,size:8,min:4.5};
-    ['Date','Local Time','Type','Reg. Marks','Pilot in Command','Details of Flight and Remarks','Flight Rules'].forEach(function(x,k){cell(t,G1+G2,k+1,k+1,x,hb);});
-    cell(t,G1,8,9,'BVLOS Time',hb); cell(t+G1,G2,8,8,'Actual',hb); cell(t+G1,G2,9,9,'FSTD',hb);
-    cell(t,G1,10,13,'Instructor',hb); ['MR','FW','HELI','FSTD'].forEach(function(x,k){cell(t+G1,G2,10+k,10+k,x,hb);});
-    cell(t,G1+G2,14,14,'FSTD ACTUAL TIME',hb);
+    if(K) cell(t,G1+G2,1,1,'#',hb);
+    ['Date','Local Time','Type','Reg. Marks','Pilot in Command','Details of Flight and Remarks','Flight Rules'].forEach(function(x,k){cell(t,G1+G2,k+1+K,k+1+K,x,hb);});
+    cell(t,G1,8+K,9+K,'BVLOS Time',hb); cell(t+G1,G2,8+K,8+K,'Actual',hb); cell(t+G1,G2,9+K,9+K,'FSTD',hb);
+    cell(t,G1,10+K,13+K,'Instructor',hb); ['MR','FW','HELI','FSTD'].forEach(function(x,k){cell(t+G1,G2,10+k+K,10+k+K,x,hb);});
+    cell(t,G1+G2,14+K,14+K,'FSTD ACTUAL TIME',hb);
     [[15,'Multi-Rotor'],[17,'Fixed Wing'],[19,'Helicopter']].forEach(function(g){
-      cell(t,G1,g[0],g[0]+1,g[1],hb);
-      cell(t+G1,G2,g[0],g[0],'Dual',hb); cell(t+G1,G2,g[0]+1,g[0]+1,'PIC',hb);
+      cell(t,G1,g[0]+K,g[0]+1+K,g[1],hb);
+      cell(t+G1,G2,g[0]+K,g[0]+K,'Dual',hb); cell(t+G1,G2,g[0]+1+K,g[0]+1+K,'PIC',hb);
     });
     t+=G1+G2;
     /* log rows (every column centred) */
     for(var r=0;r<NR;r++){
       var row=p.rows[r]||[];
+      if(K) row=[(p.nos||[])[r]||''].concat(row);
       for(var c=1;c<=NC;c++) cell(t,ROW,c,c,row[c-1],{bw:.6,fill:(r%2===1)?zebra:wht,size:9,min:4.5,align:'center'});
       t+=ROW;
     }
     t+=GAP2;
     /* the two total rows, as in the original logbook */
-    cell(t,TOT1,1,7,'TOTAL',{bw:1,bold:1,size:10,fill:wht});
-    for(c=8;c<=NC;c++) cell(t,TOT1,c,c,(p.sums||[])[c-8],{bw:1,bold:1,size:9,min:5,fill:wht});
+    cell(t,TOT1,1,7+K,'TOTAL',{bw:1,bold:1,size:10,fill:wht});
+    for(c=8+K;c<=NC;c++) cell(t,TOT1,c,c,(p.sums||[])[c-8-K],{bw:1,bold:1,size:9,min:5,fill:wht});
     t+=TOT1;
-    cell(t,TOT2,1,7,'TOTAL FLIGHT TIME (HOURS & MINUTES)',{bw:1,bold:1,size:10,fill:wht});
-    cell(t,TOT2,8,NC,p.total||'',{bw:1,bold:1,size:12,fill:wht});
+    cell(t,TOT2,1,7+K,'TOTAL FLIGHT TIME (HOURS & MINUTES)',{bw:1,bold:1,size:10,fill:wht});
+    cell(t,TOT2,8+K,NC,p.total||'',{bw:1,bold:1,size:12,fill:wht});
     t+=TOT2;
     pg.drawRectangle({x:M,y:H-t,width:CW,height:t-top,borderColor:blk,borderWidth:1.8});
     var fr=clean(p.note||'');
