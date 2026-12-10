@@ -351,7 +351,7 @@ setTimeout(window.__fail,7000);
 
 <script>
 /* ===== PIECE 1 of 2 ===== */
-var APP_VERSION='23.0';
+var APP_VERSION='23.1';
 /* ===== sheet headers, in order ===== */
 var FIELDS = [
   {col:'B', label:'Date', type:'date'},
@@ -490,15 +490,21 @@ function setNet(up){
   if(screen==='tab') rerender(); else placeNet();
   if(online()&&conf()){flush();refreshFromServer();}
 }
-/* a tiny request to Google's script server (not your script): it answers = there is real signal */
+/* a tiny request to the app's own site on GitHub (a HEAD request: no page is downloaded, the offline copy is not used).
+   It answers = there is real signal. One failed try is checked again 1.5 s later before the icon shows "No signal". */
+function probeOnce(){
+  var ctl=window.AbortController?new AbortController():null, t=ctl?setTimeout(function(){ctl.abort();},8000):null;
+  return fetch('index.html?probe='+Date.now(),{method:'HEAD',cache:'no-store',credentials:'omit',signal:ctl?ctl.signal:undefined})
+    .then(function(){clearTimeout(t);return true;},function(){clearTimeout(t);return false;});
+}
 function probeNet(){
   if(probing) return probing;
   if(navigator.onLine===false){netDown=false;return Promise.resolve(false);}
   lastProbe=Date.now();
-  var ctl=window.AbortController?new AbortController():null, t=ctl?setTimeout(function(){ctl.abort();},8000):null;
-  probing=fetch('https://script.google.com/favicon.ico?n='+Date.now(),{mode:'no-cors',cache:'no-store',credentials:'omit',signal:ctl?ctl.signal:undefined})
-    .then(function(){return true;},function(){return false;})
-    .then(function(up){clearTimeout(t);probing=null;setNet(up);return up;});
+  probing=probeOnce().then(function(up){
+    if(up||navigator.onLine===false) return up;
+    return new Promise(function(r){setTimeout(r,1500);}).then(probeOnce);
+  }).then(function(up){probing=null;setNet(up);return up;});
   return probing;
 }
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8);}
