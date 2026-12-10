@@ -351,7 +351,7 @@ setTimeout(window.__fail,7000);
 
 <script>
 /* ===== PIECE 1 of 2 ===== */
-var APP_VERSION='23.1';
+var APP_VERSION='23.2';
 /* ===== sheet headers, in order ===== */
 var FIELDS = [
   {col:'B', label:'Date', type:'date'},
@@ -2060,6 +2060,15 @@ async function removeLog(l){
 }
 
 /* ===== SETTINGS ===== */
+/* night hours being changed but not saved yet (kept when the screen is redrawn) */
+var nDraft=null;
+function nDirty(){var n=nightHours();return !!nDraft&&(nDraft.from!==n.from||nDraft.to!==n.to);}
+function nNote(){return '<div class="note warnn" style="margin:12px 0 0">Not saved yet. Tap Save night hours.</div>';}
+function nEdit(){
+  var f=($('#nfrom')||{}).value||'', t=($('#nto')||{}).value||'', ap=!!($('#napply')&&$('#napply').checked);
+  nDraft={from:f,to:t,apply:ap};
+  var b=$('#nnote'); if(b) b.innerHTML=nDirty()?nNote():'';
+}
 async function saveNight(){
   var f=($('#nfrom')||{}).value||'', t=($('#nto')||{}).value||'', ap=!!($('#napply')&&$('#napply').checked);
   if(!/^\d\d:\d\d$/.test(f)||!/^\d\d:\d\d$/.test(t)){notify('Enter both times, like 18:30.');return;}
@@ -2068,7 +2077,7 @@ async function saveNight(){
   if(!online()){notify('You need signal to change the night hours.');return;}
   var pin=await requirePin('Night from '+f+' to '+t,(ap?'Flights already logged move to Day or Night by their time. ':'')+'Enter your PIN to save.');
   if(!pin) return;
-  server('setNight',[pin,f,t,ap],function(a){setApp(a);toast('Night hours saved'+(ap?' · '+plural(a.moved||0,'flight')+' moved':''));},'Saving…');
+  server('setNight',[pin,f,t,ap],function(a){nDraft=null;setApp(a);toast('Night hours saved'+(ap?' · '+plural(a.moved||0,'flight')+' moved':''));},'Saving…');
 }
 /* arranging the flight types: kArr = the type ids in the new order while you arrange them (null = not arranging) */
 var kArr=null;
@@ -2179,10 +2188,11 @@ function renderSettings(){
   }
 
   var pf=prefs(), rm=APP.remind||{email:'',on:false};
-  var nh=nightHours();
+  var nh=nDraft||nightHours();
   h+='<div class="card"><h3>Night flying</h3><div style="font-size:15px;margin-bottom:8px">A flight goes in the <b>Night</b> columns (Multi-Rotor and Fixed Wing) when it takes off from:</div>'+
-    '<div style="display:flex;gap:10px;align-items:center"><input class="vin" id="nfrom" type="time" value="'+esc(nh.from)+'" style="flex:1"><span>to</span><input class="vin" id="nto" type="time" value="'+esc(nh.to)+'" style="flex:1"></div>'+
-    '<label class="chk"><input type="checkbox" id="napply" checked> Also move the flights already logged to Day or Night by their time</label>'+
+    '<div style="display:flex;gap:10px;align-items:center"><input class="vin" id="nfrom" type="time" value="'+esc(nh.from)+'" style="flex:1" oninput="nEdit()" onchange="nEdit()"><span>to</span><input class="vin" id="nto" type="time" value="'+esc(nh.to)+'" style="flex:1" oninput="nEdit()" onchange="nEdit()"></div>'+
+    '<label class="chk"><input type="checkbox" id="napply"'+(nDraft&&!nDraft.apply?'':' checked')+' onchange="nEdit()"> Also move the flights already logged to Day or Night by their time</label>'+
+    '<div id="nnote">'+(nDirty()?nNote():'')+'</div>'+
     '<button class="btn primary" style="width:100%;margin-top:8px" onclick="saveNight()">Save night hours</button>'+
     '<div class="k" style="margin-top:8px">The local time you enter is the take-off time. Skip it and the app asks “Day or night?”. Needs your PIN.</div></div>';
   h+='<div class="card"><h3>PIN and lock</h3><div style="font-size:15px;margin-bottom:10px">'+(APP.hasPin?'Your PIN is set.':'No PIN yet.')+
